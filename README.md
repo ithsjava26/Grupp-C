@@ -15,9 +15,6 @@
 A locally hosted document search engine combining full-text search,
 semantic vector search and Redis caching.
 
-A locally hosted document search engine combining full-text search,
-semantic vector search and Redis caching.
-
 ## Redis
 
 Redis runs locally through Docker Compose.
@@ -209,3 +206,62 @@ Although conducted on a limited dataset, these results support
 the selection of EmbeddingGemma for the project's semantic search
 functionality, where both documents and search queries may be
 written in Swedish or English.
+
+## MongoDB
+
+MongoDB runs locally through Docker Compose.
+
+### Configuration
+
+- Version: Mongo 8.0
+- Host: localhost
+- Host port: 27017
+- Container port: 27017
+- Persistent Volume: mongodb-data
+- Persistence: AOF (Append Only File)
+
+### Starting MongoDB
+
+Docker Desktop must be running. Execute the following command
+from the project's root directory:
+
+```bash
+
+docker compose up -d
+```
+
+### MongoDB
+
+Connection string:
+
+```text
+mongodb://localhost:27017
+```
+
+### Verifying the Connection
+
+```bash
+docker exec -it mongodb mongosh
+```
+If result prompt is - > test>, Then it's successfully connected! 
+
+
+Database:
+
+```text
+nosql_project
+```
+
+Collections:
+
+```text
+documents
+chunks
+```
+### Stopping the Containers
+
+```bash
+docker compose down
+```
+Stored data is preserved in the persistent volume even when
+the container is removed.
