@@ -1,3 +1,22 @@
+# Stickman
+
+```text
+    .-""""-.
+   /  o  o  \
+  |    ^     |
+  |  \___/   |
+   \________/
+     /| |\
+    / | | \
+      / \
+     /   \
+```
+
+A locally hosted document search engine combining full-text search,
+semantic vector search and Redis caching.
+
+A locally hosted document search engine combining full-text search,
+semantic vector search and Redis caching.
 
 ## Redis
 
