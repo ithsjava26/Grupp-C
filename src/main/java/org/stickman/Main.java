@@ -1,4 +1,4 @@
-package Grupparbetet;
+package org.stickman;
 
 public class Main {
 }
