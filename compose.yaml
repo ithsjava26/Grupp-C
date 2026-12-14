@@ -44,7 +44,17 @@ services:
     # Prevents automatic restart after initialization
     restart: "no"
 
+  mongodb:
+    image: mongo:8.0
+    container_name: mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+    restart: unless-stopped
+
 volumes:
   redis-data:
   # Preserves downloaded models across container recreations
   ollama-data:
+  mongodb-data:
