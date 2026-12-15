@@ -12,11 +12,12 @@ public class MongoConnection {
     private static final String DATABASE_NAME =
             "nosql_project";
 
+    private final MongoClient client;
     private final MongoDatabase database;
 
     public MongoConnection() {
 
-        MongoClient client =
+        this.client =
                 MongoClients.create(CONNECTION_STRING);
 
         this.database =
@@ -25,6 +26,10 @@ public class MongoConnection {
 
     public MongoDatabase getDatabase() {
         return database;
+    }
+
+    public String getDatabaseName() {
+        return database.getName();
     }
 
 }
