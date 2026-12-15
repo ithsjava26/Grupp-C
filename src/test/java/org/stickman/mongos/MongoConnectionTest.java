@@ -1,44 +1,166 @@
 package org.stickman.mongos;
 
+import com.mongodb.client.MongoCollection;
+import com.mongodb.client.MongoDatabase;
+import org.bson.Document;
 import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.*;
+import java.util.UUID;
+
 
 class MongoConnectionTest {
 
-    //Control that the database object was actually created
+    private static final String COLLECTION_NAME = "test_documents";
+
     @Test
-    void shouldConnectToMongoDatabase() {
+    void shouldCreateMongoConnection() {
 
-        MongoConnection connection =
-                new MongoConnection();
+        try (MongoConnection connection = new MongoConnection()) {
 
-        assertNotNull(connection);
+            assertNotNull(connection);
+        }
     }
 
-    //Control that the database was returned correctly.
     @Test
     void shouldReturnDatabase() {
 
-        MongoConnection connection =
-                new MongoConnection();
+        try (MongoConnection connection = new MongoConnection()) {
 
-        assertNotNull(
-                connection.getDatabase()
-        );
+            assertNotNull(connection.getDatabase());
+        }
     }
 
-    //Control that it is using the correct database with the correct name.
     @Test
     void shouldUseCorrectDatabaseName() {
 
-        MongoConnection connection =
-                new MongoConnection();
+        try (MongoConnection connection = new MongoConnection()) {
 
-        assertEquals(
-                "nosql_project",
-                connection.getDatabaseName()
-        );
+            assertEquals(
+                    "nosql_project",
+                    connection.getDatabaseName()
+            );
+        }
     }
 
+    @Test
+    void shouldGetCollection() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase()
+                            .getCollection(COLLECTION_NAME);
+
+            assertNotNull(collection);
+        }
+    }
+
+    @Test
+    void shouldInsertDocument() {
+
+        String testId = UUID.randomUUID().toString();
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase()
+                            .getCollection(COLLECTION_NAME);
+
+            Document document = new Document()
+                    .append("testId", testId)
+                    .append("name", "Nanga");
+
+            collection.insertOne(document);
+
+            long count = collection.countDocuments(
+                    new Document("testId", testId)
+            );
+
+            assertEquals(1, count);
+
+            collection.deleteOne(
+                    new Document("testId", testId)
+            );
+        }
+    }
+
+    @Test
+    void shouldFindInsertedDocument() {
+
+        String testId = UUID.randomUUID().toString();
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase()
+                            .getCollection(COLLECTION_NAME);
+
+            Document document = new Document()
+                    .append("testId", testId)
+                    .append("name", "Nanga");
+
+            collection.insertOne(document);
+
+            Document foundDocument =
+                    collection.find(
+                                    new Document("testId", testId)
+                            )
+                            .first();
+
+            assertNotNull(foundDocument);
+
+            assertEquals(
+                    "Nanga",
+                    foundDocument.getString("name")
+            );
+
+            collection.deleteOne(
+                    new Document("testId", testId)
+            );
+        }
+    }
+
+    @Test
+    void shouldDeleteDocument() {
+
+        String testId = UUID.randomUUID().toString();
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase()
+                            .getCollection(COLLECTION_NAME);
+
+            Document document = new Document()
+                    .append("testId", testId)
+                    .append("name", "Nanga");
+
+            collection.insertOne(document);
+
+            collection.deleteOne(
+                    new Document("testId", testId)
+            );
+
+            long count = collection.countDocuments(
+                    new Document("testId", testId)
+            );
+
+            assertEquals(0, count);
+        }
+    }
+
+    @Test
+    void shouldListDatabaseNames() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            long count =
+                    connection.getClient()
+                            .listDatabaseNames()
+                            .into(new java.util.ArrayList<>())
+                            .size();
+
+            assertTrue(count > 0);
+        }
+    }
 }
