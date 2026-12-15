@@ -30,6 +30,10 @@ public class MongoConnection implements AutoCloseable {
         return database.getName();
     }
 
+    public MongoClient getClient() {
+        return client;
+    }
+
     @Override
     public void close() {
         client.close();
