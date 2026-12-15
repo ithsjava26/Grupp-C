@@ -325,7 +325,6 @@ MongoDB runs locally through Docker Compose.
 - Host port: 27017
 - Container port: 27017
 - Persistent Volume: mongodb-data
-- Persistence: AOF (Append Only File)
 
 ### Starting MongoDB
 
