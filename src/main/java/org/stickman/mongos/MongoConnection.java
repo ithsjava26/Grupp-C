@@ -4,7 +4,7 @@ import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import com.mongodb.client.MongoDatabase;
 
-public class MongoConnection {
+public class MongoConnection implements AutoCloseable {
 
     private static final String CONNECTION_STRING =
             "mongodb://localhost:27017";
@@ -16,10 +16,8 @@ public class MongoConnection {
     private final MongoDatabase database;
 
     public MongoConnection() {
-
         this.client =
                 MongoClients.create(CONNECTION_STRING);
-
         this.database =
                 client.getDatabase(DATABASE_NAME);
     }
@@ -30,6 +28,15 @@ public class MongoConnection {
 
     public String getDatabaseName() {
         return database.getName();
+    }
+
+    public MongoClient getClient() {
+        return client;
+    }
+
+    @Override
+    public void close() {
+        client.close();
     }
 
 }
