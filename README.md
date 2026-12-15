@@ -72,7 +72,7 @@ embedding vectors for the project's semantic search functionality.
 - Language support: Multilingual
 - Persistent volume: ollama-data
 - Model configuration variable: `EMBEDDING_MODEL`
-- - Context length: 2048 tokens
+- Context length: 2048 tokens
 - Model parameters: 307.58 million
 
 ### Starting Ollama
