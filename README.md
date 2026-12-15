@@ -314,6 +314,53 @@ Docker Compose to be running with EmbeddingGemma initialized.
 Integration tests are excluded from the default Maven Surefire
 test execution and can be run manually through IntelliJ IDEA.
 
+## Text Chunking
+
+Documents are split into smaller, overlapping text chunks before embedding generation.
+
+### Chunking configuration
+
+| Parameter | Value |
+|---|---|
+| Strategy | Sliding window |
+| Chunk size | 250 words |
+| Overlap | 30 words (12%) |
+| Step size | 220 words |
+
+### Design rationale
+
+- Smaller chunks allow vector search to retrieve more specific and relevant sections of a document.
+- Overlapping chunks help preserve semantic context across chunk boundaries.
+- Word-based chunking provides a simple, lightweight implementation without requiring an external tokenizer.
+- The selected chunk size aims to stay comfortably within EmbeddingGemma's 2048-token context window for typical text.
+
+Word counts are an approximation of token counts and do not guarantee that every chunk fits within the model's context limit.
+
+### Implementation
+
+`ChunkService` provides the following method:
+
+```java
+List<String> chunkText(String text)
+```
+
+The service returns an ordered list of overlapping text chunks, normalizes whitespace and prevents redundant trailing chunks. Null, empty and blank input is rejected with an `IllegalArgumentException`.
+
+The service is independent of MongoDB, Redis and Ollama.
+
+### Testing
+
+`ChunkServiceTest` contains 12 unit tests covering:
+
+- Input validation
+- Chunk sizes and boundaries
+- Overlap accuracy
+- Word order and content preservation
+- Redundant trailing chunk prevention
+- Whitespace normalization
+
+All 12 unit tests passed without requiring external services.
+
 ## MongoDB
 
 MongoDB runs locally through Docker Compose.
