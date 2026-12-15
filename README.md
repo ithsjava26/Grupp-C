@@ -15,9 +15,6 @@
 A locally hosted document search engine combining full-text search,
 semantic vector search and Redis caching.
 
-A locally hosted document search engine combining full-text search,
-semantic vector search and Redis caching.
-
 ## Redis
 
 Redis runs locally through Docker Compose.
@@ -75,6 +72,8 @@ embedding vectors for the project's semantic search functionality.
 - Language support: Multilingual
 - Persistent volume: ollama-data
 - Model configuration variable: `EMBEDDING_MODEL`
+- - Context length: 2048 tokens
+- Model parameters: 307.58 million
 
 ### Starting Ollama
 
@@ -136,6 +135,16 @@ docker compose up -d
 
 **Important:** The Java application must use the same embedding model
 as the model configured in Docker Compose.
+
+Docker Compose and the Java application read the model configuration
+from their respective environments.
+
+When running the application through IntelliJ IDEA, configure
+`EMBEDDING_MODEL` under Run/Debug Configurations → Environment variables
+if a different model is used.
+
+If no environment variable is specified, the Java application
+defaults to `embeddinggemma`.
 
 When switching embedding models, existing embedding vectors must
 be regenerated. Different models may have different vector dimensions
@@ -209,3 +218,98 @@ Although conducted on a limited dataset, these results support
 the selection of EmbeddingGemma for the project's semantic search
 functionality, where both documents and search queries may be
 written in Swedish or English.
+
+## Embedding Generation
+
+The `EmbeddingService` class handles communication between the Java
+application and the local Ollama HTTP API.
+
+The implementation is located in `org.stickman.embedding` and uses
+Java's built-in `HttpClient` for HTTP communication and Jackson for
+JSON serialization and deserialization.
+
+### Components
+
+| Component | Responsibility |
+|---|---|
+| `EmbeddingService` | Generates embeddings and handles HTTP communication, validation and errors. |
+| `EmbeddingRequest` | Represents the request sent to the Ollama API. |
+| `EmbeddingResponse` | Represents the response received from the Ollama API. |
+
+### Usage
+
+```java
+EmbeddingService service = new EmbeddingService();
+
+List<Double> embedding = service.generateEmbedding(
+        "The cat is sleeping on the sofa.");
+```
+
+The `generateEmbedding(String text)` method returns an embedding
+vector as a `List<Double>`.
+
+The default EmbeddingGemma model returns 768-dimensional vectors.
+
+### Validation and Error Handling
+
+The service validates:
+
+- Null, empty and whitespace-only input.
+- HTTP response status codes.
+- JSON response structure.
+- Missing, null or empty embedding vectors.
+- Vector dimensions for the default model.
+- Null and non-finite numeric values.
+
+The service uses a connection timeout of 10 seconds and a request
+timeout of 120 seconds to accommodate local model loading and
+embedding generation.
+
+| Exception | Cause |
+|---|---|
+| `IllegalArgumentException` | Invalid text input. |
+| `IllegalStateException` | Communication failure, timeout, invalid response, JSON processing failure or interrupted request. |
+
+### Testing
+
+Embedding generation is tested using JUnit 5.
+
+#### Unit Tests
+
+`EmbeddingServiceTest` contains 16 tests covering:
+
+- Input validation.
+- HTTP errors.
+- Connection failures.
+- Request timeouts.
+- JSON deserialization.
+- Response and vector validation.
+- Successful embedding generation from a simulated response.
+
+A temporary HTTP server simulates Ollama responses, allowing the
+tests to run independently of Docker and Ollama.
+
+Run the unit tests using:
+
+```bash
+mvn test
+```
+
+Alternatively, run the `test` lifecycle through the Maven tool
+window in IntelliJ IDEA.
+
+#### Integration Tests
+
+`EmbeddingServiceIT` contains five integration tests covering:
+
+- Successful embedding generation.
+- Correct vector dimensions.
+- Swedish text input.
+- Finite numeric values.
+- Different embeddings for different texts.
+
+These tests communicate with the actual Ollama API and require
+Docker Compose to be running with EmbeddingGemma initialized.
+
+Integration tests are excluded from the default Maven Surefire
+test execution and can be run manually through IntelliJ IDEA.
