@@ -18,4 +18,8 @@ public class DocumentRepository {
         return collection;
     }
 
+    public void save(Document document) {
+        collection.insertOne(document);
+    }
+
 }
