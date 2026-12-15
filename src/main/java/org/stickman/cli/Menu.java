@@ -7,6 +7,7 @@ import org.stickman.model.SearchResult;
 import org.stickman.service.MockFullTextSearchService;
 import org.stickman.service.MockVectorSearchService;
 import java.util.List;
+import java.nio.file.InvalidPathException;
 
 public class Menu {
 
@@ -42,8 +43,12 @@ public class Menu {
             return;
         }
 
-        ImportResult result = importService.importPath(Path.of(path));
-        showImportResult(result);
+        try {
+            ImportResult result = importService.importPath(Path.of(path));
+            showImportResult(result);
+        } catch (InvalidPathException e) {
+            IO.println("Invalid path.");
+        }
     }
 
     private void showImportResult(ImportResult result) {
@@ -67,8 +72,12 @@ public class Menu {
             return;
         }
 
-        ImportResult result = importService.importPath(Path.of(path));
-        showImportResult(result);
+        try {
+            ImportResult result = importService.importPath(Path.of(path));
+            showImportResult(result);
+        } catch (InvalidPathException e) {
+            IO.println("Invalid path.");
+        }
     }
 
     private void fullTextSearch() {
