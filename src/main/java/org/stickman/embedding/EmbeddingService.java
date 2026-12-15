@@ -18,18 +18,32 @@ public class EmbeddingService {
     private final ObjectMapper objectMapper;
     private final URI endpoint;
     private final String model;
+    private final Duration requestTimeout;
 
     private static final int EXPECTED_DIMENSION = 768;
 
+    // Default constructor used by the application
     public EmbeddingService() {
+        this(
+                URI.create("http://localhost:11434/api/embed"),
+                System.getenv().getOrDefault("EMBEDDING_MODEL", "embeddinggemma"),
+                Duration.ofSeconds(10),
+                Duration.ofSeconds(120)
+        );
+    }
+
+    // Configurable constructor that also allows isolated testing
+    EmbeddingService(URI endpoint, String model,
+                     Duration connectTimeout, Duration requestTimeout) {
+
         this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
+                .connectTimeout(connectTimeout)
                 .build();
 
         this.objectMapper = new ObjectMapper();
-        this.endpoint = URI.create("http://localhost:11434/api/embed");
-        this.model = System.getenv().getOrDefault(
-                "EMBEDDING_MODEL", "embeddinggemma");
+        this.endpoint = endpoint;
+        this.model = model;
+        this.requestTimeout = requestTimeout;
     }
 
     public List<Double> generateEmbedding(String text) {
@@ -37,7 +51,6 @@ public class EmbeddingService {
         if (text == null || text.isBlank()) {
             throw new IllegalArgumentException("Text cannot be empty.");
         }
-
         EmbeddingRequest request = new EmbeddingRequest(model, text);
 
         try {
@@ -47,7 +60,7 @@ public class EmbeddingService {
             // Build HTTP request
             HttpRequest httpRequest = HttpRequest.newBuilder()
                     .uri(endpoint)
-                    .timeout(Duration.ofSeconds(120))
+                    .timeout(requestTimeout)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json))
                     .build();
@@ -88,7 +101,13 @@ public class EmbeddingService {
                 throw new IllegalStateException(
                         "Unexpected embedding dimension: " + embedding.size());
             }
-
+            // Ensure that all vector values are valid, finite numbers
+            for (Double value : embedding) {
+                if (value == null || !Double.isFinite(value)){
+                    throw new IllegalStateException(
+                            "Embedding contains invalid numeric values.");
+                }
+            }
             return embedding;
 
         } catch (JsonProcessingException e) {
@@ -100,8 +119,8 @@ public class EmbeddingService {
         } catch (IOException e) {
             throw new IllegalStateException("Failed to communicate with Ollama.", e);
 
-        } catch (InterruptedException e) {      // Restore the interrupted status so the caller can detect it
-            Thread.currentThread().interrupt();  // Interrupt the current thread
+        } catch (InterruptedException e) {      // Restore the interrupted status
+            Thread.currentThread().interrupt();
             throw new IllegalStateException("Embedding request interrupted.", e);
         }
     }
