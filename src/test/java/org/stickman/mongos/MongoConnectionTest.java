@@ -5,8 +5,12 @@ import com.mongodb.client.MongoDatabase;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
+import java.util.UUID;
+
 
 class MongoConnectionTest {
+
+    private static final String COLLECTION_NAME = "test_documents";
 
     @Test
     void shouldCreateMongoConnection() {
@@ -45,7 +49,7 @@ class MongoConnectionTest {
 
             MongoCollection<Document> collection =
                     connection.getDatabase()
-                            .getCollection("test_documents");
+                            .getCollection(COLLECTION_NAME);
 
             assertNotNull(collection);
         }
@@ -54,22 +58,28 @@ class MongoConnectionTest {
     @Test
     void shouldInsertDocument() {
 
+        String testId = UUID.randomUUID().toString();
+
         try (MongoConnection connection = new MongoConnection()) {
 
             MongoCollection<Document> collection =
                     connection.getDatabase()
-                            .getCollection("test_documents");
+                            .getCollection(COLLECTION_NAME);
 
-            collection.deleteMany(new Document());
-
-            Document testDocument = new Document()
+            Document document = new Document()
+                    .append("testId", testId)
                     .append("name", "Nanga");
 
-            collection.insertOne(testDocument);
+            collection.insertOne(document);
 
-            assertEquals(
-                    1,
-                    collection.countDocuments()
+            long count = collection.countDocuments(
+                    new Document("testId", testId)
+            );
+
+            assertEquals(1, count);
+
+            collection.deleteOne(
+                    new Document("testId", testId)
             );
         }
     }
@@ -77,22 +87,24 @@ class MongoConnectionTest {
     @Test
     void shouldFindInsertedDocument() {
 
+        String testId = UUID.randomUUID().toString();
+
         try (MongoConnection connection = new MongoConnection()) {
 
             MongoCollection<Document> collection =
                     connection.getDatabase()
-                            .getCollection("test_documents");
+                            .getCollection(COLLECTION_NAME);
 
-            collection.deleteMany(new Document());
-
-            Document testDocument = new Document()
+            Document document = new Document()
+                    .append("testId", testId)
                     .append("name", "Nanga");
 
-            collection.insertOne(testDocument);
+            collection.insertOne(document);
 
             Document foundDocument =
                     collection.find(
-                                    new Document("name", "Nanga"))
+                                    new Document("testId", testId)
+                            )
                             .first();
 
             assertNotNull(foundDocument);
@@ -101,30 +113,54 @@ class MongoConnectionTest {
                     "Nanga",
                     foundDocument.getString("name")
             );
+
+            collection.deleteOne(
+                    new Document("testId", testId)
+            );
         }
     }
 
     @Test
     void shouldDeleteDocument() {
 
+        String testId = UUID.randomUUID().toString();
+
         try (MongoConnection connection = new MongoConnection()) {
 
             MongoCollection<Document> collection =
                     connection.getDatabase()
-                            .getCollection("test_documents");
+                            .getCollection(COLLECTION_NAME);
 
-            collection.deleteMany(new Document());
+            Document document = new Document()
+                    .append("testId", testId)
+                    .append("name", "Nanga");
 
-            collection.insertOne(
-                    new Document("name", "Nanga"));
+            collection.insertOne(document);
 
             collection.deleteOne(
-                    new Document("name", "Nanga"));
-
-            assertEquals(
-                    0,
-                    collection.countDocuments()
+                    new Document("testId", testId)
             );
+
+            long count = collection.countDocuments(
+                    new Document("testId", testId)
+            );
+
+            assertEquals(0, count);
+        }
+    }
+
+    @Test
+    void shouldListDatabaseNames() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            long count =
+                    connection.getClient()
+                            .listDatabaseNames()
+                            .into(new java.util.ArrayList<>())
+                            .size();
+
+            assertTrue(count > 0);
         }
     }
 }
