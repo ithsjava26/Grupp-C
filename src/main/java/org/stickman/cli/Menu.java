@@ -3,10 +3,16 @@ package org.stickman.cli;
 import org.stickman.service.MockImportService;
 import org.stickman.model.ImportResult;
 import java.nio.file.Path;
+import org.stickman.model.SearchResult;
+import org.stickman.service.MockFullTextSearchService;
+import org.stickman.service.MockVectorSearchService;
+import java.util.List;
 
 public class Menu {
 
     private final MockImportService importService = new MockImportService();
+    private final MockFullTextSearchService fullTextSearchService = new MockFullTextSearchService();
+    private final MockVectorSearchService vectorSearchService = new MockVectorSearchService();
 
     public void run() {
         boolean running = true;
@@ -39,6 +45,7 @@ public class Menu {
         ImportResult result = importService.importPath(Path.of(path));
         showImportResult(result);
     }
+
     private void showImportResult(ImportResult result) {
         IO.println("\n=== IMPORT RESULT ===");
         IO.println("Imported: " + result.imported());
@@ -72,7 +79,8 @@ public class Menu {
             return;
         }
 
-        IO.println("Searching full-text: " + query);
+        List<SearchResult> results = fullTextSearchService.fullTextSearch(query);
+        showSearchResults(results);
     }
 
     private void vectorSearch() {
@@ -83,7 +91,30 @@ public class Menu {
             return;
         }
 
-        IO.println("Searching vectors: " + query);
+        List<SearchResult> results = vectorSearchService.vectorSearch(query);
+        showSearchResults(results);
+    }
+
+    private void showSearchResults(List<SearchResult> results) {
+        if (results.isEmpty()) {
+            IO.println("No results found.");
+            return;
+        }
+
+        IO.println("\n=== SEARCH RESULTS ===");
+
+        for (SearchResult result : results) {
+            IO.println("Document ID: " + result.documentId());
+            IO.println("File: " + result.fileName());
+            IO.println("Text: " + result.text());
+            IO.println("Score: " + result.score());
+
+            if (result.chunkIndex() != null) {
+                IO.println("Chunk: " + result.chunkIndex());
+            }
+
+            IO.println("--------------------");
+        }
     }
 
     public void showMenu() {
