@@ -124,4 +124,8 @@ public class EmbeddingService {
             throw new IllegalStateException("Embedding request interrupted.", e);
         }
     }
+    // Expose the configured model name for chunk metadata
+    public String getModel() {
+        return model;
+    }
 }
