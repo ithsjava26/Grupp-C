@@ -1,0 +1,186 @@
+package org.stickman.documents;
+
+import org.junit.jupiter.api.Test;
+import org.stickman.mongos.MongoConnection;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Tests for the DocumentRepository class.
+ * What this verifies:
+ * • Repository saves correctly ✅
+ * • MongoDB generates an ID ✅
+ * • The ID is returned ✅
+ * • The document can be retrieved again ✅
+ * • Should return null when document is not found ✅
+ * • Can handle case when lastModified is not set, instead of setting it to null ✅
+ * • The MongoDB ↔ DocumentModel mapping works
+ */
+
+class DocumentRepositoryTest {
+
+    @Test
+    void shouldSaveDocument() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(connection.getDatabase());
+
+            DocumentModel document =
+                    new DocumentModel(
+                            "test.txt",
+                            "test/" + UUID.randomUUID() + ".txt",
+                            "Hello MongoDB",
+                            UUID.randomUUID().toString(),
+                            Instant.now()
+                    );
+
+            String id = repository.save(document);
+
+            assertNotNull(id);
+        }
+    }
+
+    @Test
+    void shouldFindDocumentById() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(connection.getDatabase());
+
+            DocumentModel document =
+                    new DocumentModel(
+                            "guide.txt",
+                            "test/" + UUID.randomUUID() + ".txt",
+                            "MongoDB stores documents",
+                            UUID.randomUUID().toString(),
+                            Instant.now()
+                    );
+
+            String id = repository.save(document);
+
+            DocumentModel found =
+                    repository.findById(id);
+
+            assertNotNull(found);
+
+            assertEquals(
+                    "guide.txt",
+                    found.getFileName()
+            );
+
+            assertEquals(
+                    "MongoDB stores documents",
+                    found.getContent()
+            );
+        }
+    }
+
+    @Test
+    void shouldReturnNullWhenDocumentDoesNotExist() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(connection.getDatabase());
+
+            DocumentModel found =
+                    repository.findById(
+                            "507f1f77bcf86cd799439011"
+                    );
+
+            assertNull(found);
+        }
+    }
+
+    @Test
+    void shouldSaveAndFindDocumentById() {
+
+        try (MongoConnection connection =
+                     new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(
+                            connection.getDatabase());
+
+            DocumentModel document =
+                    new DocumentModel();
+
+            document.setFileName("test.txt");
+            document.setFilePath("docs/test.txt");
+            document.setContent("Hello MongoDB");
+            document.setHash("abc123");
+            document.setLastModified(Instant.now());
+
+            String id =
+                    repository.save(document);
+
+            DocumentModel found =
+                    repository.findById(id);
+
+            assertNotNull(found);
+
+            assertEquals(
+                    "test.txt",
+                    found.getFileName()
+            );
+
+            assertEquals(
+                    "Hello MongoDB",
+                    found.getContent()
+            );
+
+            assertEquals(
+                    "abc123",
+                    found.getHash()
+            );
+        }
+    }
+
+    @Test
+    void shouldHandleMissingLastModified() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(
+                            connection.getDatabase()
+                    );
+
+            DocumentModel document =
+                    new DocumentModel();
+
+            document.setFileName("test.txt");
+            document.setFilePath(
+                    "test/" + UUID.randomUUID() + ".txt"
+            );
+            document.setContent("No timestamp");
+            document.setHash(
+                    UUID.randomUUID().toString()
+            );
+
+            //No lastModified is set here
+            String id = repository.save(document);
+
+            DocumentModel found =
+                    repository.findById(id);
+
+            assertNotNull(found);
+
+            assertEquals(
+                    "test.txt",
+                    found.getFileName()
+            );
+
+            assertNull(
+                    found.getLastModified()
+            );
+        }
+    }
+
+}
