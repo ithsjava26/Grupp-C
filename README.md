@@ -439,6 +439,92 @@ A live test using a 650-word document produced the following results:
 
 All tests passed, and the Maven build completed successfully.
 
+## Cosine Similarity
+
+Cosine similarity is used to measure the semantic similarity between embedding vectors by comparing their direction rather than their magnitude.
+
+### Implementation
+
+The `CosineSimilarity` utility class provides a static method for comparing two embedding vectors:
+
+```java
+public static double calculate(List<Double> vectorA, List<Double> vectorB)
+```
+
+The implementation:
+
+- Calculates the dot product of the two vectors.
+- Calculates the magnitude of each vector.
+- Divides the dot product by the product of the magnitudes.
+- Supports vectors of any matching dimensionality without hardcoding the embedding dimension.
+
+### Similarity Scores
+
+Cosine similarity produces a score between -1 and 1, subject to floating-point rounding:
+
+| Score | Interpretation |
+|---|---|
+| 1.0 | Identical vector direction |
+| Close to 1.0 | High directional similarity |
+| 0.0 | Orthogonal vectors |
+| Close to -1.0 | Opposing vector directions |
+| -1.0 | Completely opposite vector directions |
+
+Higher similarity scores will be used to rank document chunks during vector search.
+
+### Input Validation
+
+The implementation throws an `IllegalArgumentException` when:
+
+- Either vector is null or empty.
+- The vectors have different dimensions.
+- A vector contains null, NaN or infinite values.
+- Either vector has a magnitude of zero.
+
+This prevents invalid calculations and division by zero.
+
+### Usage Example
+
+```java
+EmbeddingService embeddingService = new EmbeddingService();
+
+List<Double> query = embeddingService.generateEmbedding(
+        "The stickman escaped from prison."
+);
+
+List<Double> document = embeddingService.generateEmbedding(
+        "The prisoner broke out of jail."
+);
+
+double similarity = CosineSimilarity.calculate(query, document);
+
+IO.println("Similarity: " + similarity);
+```
+
+Vectors should be generated using the same embedding model to ensure meaningful comparisons.
+
+### Testing and Verification
+
+The implementation has been verified through:
+
+- **18 unit tests** covering mathematical correctness, symmetry, dimensionality and input validation.
+- **5 integration tests** using real EmbeddingGemma vectors generated through Ollama.
+- Semantic similarity comparisons between related and unrelated English texts.
+- Semantic similarity comparisons between related and unrelated Swedish texts.
+- Cross-language semantic similarity comparisons between English and Swedish.
+
+All 23 tests passed. Related texts consistently received higher similarity scores than unrelated texts across the tested language scenarios.
+
+Maven clean and test also completed successfully.
+
+### Design Decisions
+
+Cosine similarity was selected because it measures directional similarity independently of vector magnitude, making it suitable for comparing semantic embeddings.
+
+The implementation is independent of MongoDB, Redis and Ollama, allowing mathematical calculations to be tested in isolation and reused within the vector search service.
+
+The calculation has O(n) time complexity for array-backed lists, where n is the number of vector dimensions, and requires O(1) additional space.
+
 ## MongoDB
 
 MongoDB runs locally through Docker Compose.
