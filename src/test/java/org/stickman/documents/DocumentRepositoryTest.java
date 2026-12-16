@@ -15,11 +15,12 @@ import static org.junit.jupiter.api.Assertions.*;
  * • Repository saves correctly ✅
  * • MongoDB generates an ID ✅
  * • The ID is returned ✅
+ * • Document can be found by ID  ✅
  * • The document can be retrieved again ✅
  * • Should return null when document is not found ✅
  * • Can handle case when lastModified is not set, instead of setting it to null ✅
- * • Document can be found by ID  ✅
  * • Document can be found by Hash  ✅
+ * • Document can be found by FilePath  ✅
  * • The MongoDB ↔ DocumentModel mapping works
  */
 
@@ -241,6 +242,66 @@ class DocumentRepositoryTest {
             DocumentModel found =
                     repository.findByHash(
                             UUID.randomUUID().toString()
+                    );
+
+            assertNull(found);
+        }
+    }
+
+    @Test
+    void shouldFindDocumentByFilePath() {
+
+        try (MongoConnection connection =
+                     new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(
+                            connection.getDatabase());
+
+            String filePath =
+                    "docs/" + UUID.randomUUID() + ".txt";
+
+            DocumentModel document =
+                    new DocumentModel(
+                            "guide.txt",
+                            filePath,
+                            "MongoDB content",
+                            UUID.randomUUID().toString(),
+                            Instant.now()
+                    );
+
+            repository.save(document);
+
+            DocumentModel found =
+                    repository.findByFilePath(filePath);
+
+            assertNotNull(found);
+
+            assertEquals(
+                    filePath,
+                    found.getFilePath()
+            );
+
+            assertEquals(
+                    "guide.txt",
+                    found.getFileName()
+            );
+        }
+    }
+
+    @Test
+    void shouldReturnNullForUnknownFilePath() {
+
+        try (MongoConnection connection =
+                     new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(
+                            connection.getDatabase());
+
+            DocumentModel found =
+                    repository.findByFilePath(
+                            "does/not/exist.txt"
                     );
 
             assertNull(found);
