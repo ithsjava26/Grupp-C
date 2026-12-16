@@ -1,5 +1,6 @@
 package org.stickman.documents;
 
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.stickman.mongos.MongoConnection;
 
@@ -82,17 +83,18 @@ class DocumentRepositoryTest {
     }
 
     @Test
-    void shouldReturnNullWhenDocumentDoesNotExist() {
+    void shouldReturnNullForUnknownDocumentId() {
 
         try (MongoConnection connection = new MongoConnection()) {
 
             DocumentRepository repository =
                     new DocumentRepository(connection.getDatabase());
 
+            String unknownId =
+                    new ObjectId().toHexString();
+
             DocumentModel found =
-                    repository.findById(
-                            "507f1f77bcf86cd799439011"
-                    );
+                    repository.findById(unknownId);
 
             assertNull(found);
         }
