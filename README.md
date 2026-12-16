@@ -361,6 +361,84 @@ The service is independent of MongoDB, Redis and Ollama.
 
 All 12 unit tests passed without requiring external services.
 
+## Chunk Embedding Generation
+
+The `ChunkEmbeddingService` combines `ChunkService` and `EmbeddingService` to prepare documents for vector indexing.
+
+### Processing Pipeline
+
+1. Validate document ID, file name and content.
+2. Split the document into overlapping text chunks.
+3. Generate an embedding for each chunk using Ollama.
+4. Construct `Chunk` objects containing source metadata, text and embedding vectors.
+5. Return the complete list of embedded chunks.
+
+### Chunk Data Model
+
+Each chunk contains the following fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `documentId` | `String` | Reference to the source document |
+| `fileName` | `String` | Name of the source file |
+| `chunkIndex` | `int` | Zero-based position within the document |
+| `text` | `String` | Text content of the chunk |
+| `embedding` | `List<Double>` | Generated embedding vector |
+| `embeddingModel` | `String` | Name of the configured embedding model |
+
+Storing the embedding model allows vector search to identify chunks generated using compatible models.
+
+### Usage
+
+```java
+ChunkService chunkService = new ChunkService();
+EmbeddingService embeddingService = new EmbeddingService();
+
+ChunkEmbeddingService service =
+        new ChunkEmbeddingService(chunkService, embeddingService);
+
+List<Chunk> chunks = service.generateChunkEmbeddings(
+        documentId,
+        fileName,
+        content
+);
+```
+
+### Error Handling
+
+- Invalid document metadata or content results in an `IllegalArgumentException`.
+- Embedding generation failures propagate to the caller.
+- No partially generated list is returned if processing fails.
+
+The service is independent of MongoDB and Redis. Database persistence and import failure handling are managed by the calling service.
+
+### Testing
+
+The implementation has been verified through 16 unit tests and 3 integration tests.
+
+Unit tests use simulated embeddings and do not require running Docker containers. Integration tests use Ollama with EmbeddingGemma.
+
+Test coverage includes:
+
+- Input validation
+- Single and multiple chunk generation
+- Document metadata preservation
+- Sequential chunk indexing
+- Text and embedding association
+- Embedding model metadata
+- Exception propagation
+- English and Swedish document processing
+
+A live test using a 650-word document produced the following results:
+
+| Chunk index | Word count | Embedding dimensions |
+|---|---:|---:|
+| 0 | 250 | 768 |
+| 1 | 250 | 768 |
+| 2 | 210 | 768 |
+
+All tests passed, and the Maven build completed successfully.
+
 ## MongoDB
 
 MongoDB runs locally through Docker Compose.
