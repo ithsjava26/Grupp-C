@@ -8,6 +8,7 @@ import org.stickman.service.MockFullTextSearchService;
 import org.stickman.service.MockVectorSearchService;
 import java.util.List;
 import java.nio.file.InvalidPathException;
+import org.stickman.service.StatisticsService;
 
 /**
  * Manages the command-line interface of the application.
@@ -20,6 +21,17 @@ public class Menu {
     private final MockImportService importService = new MockImportService();
     private final MockFullTextSearchService fullTextSearchService = new MockFullTextSearchService();
     private final MockVectorSearchService vectorSearchService = new MockVectorSearchService();
+
+    private final StatisticsService statisticsService;
+
+    /**
+     * Initializes the menu with the statistics service.
+     *
+     * @param statisticsService the service used to retrieve search statistics
+     */
+    public Menu(StatisticsService statisticsService) {
+        this.statisticsService = statisticsService;
+    }
 
     /**
      * Runs the main menu loop and delegates user choices
@@ -37,9 +49,9 @@ public class Menu {
                 case "2" -> importDirectory();
                 case "3" -> fullTextSearch();
                 case "4" -> vectorSearch();
-                // Placeholders until history and statistics are integrated.
+                // Placeholder until search history is integrated.
                 case "5" -> IO.println("Search history");
-                case "6" -> IO.println("Statistics");
+                case "6" -> showStatistics();
                 case "0" -> running = false;
                 default -> IO.println("Invalid option.");
             }
@@ -164,6 +176,18 @@ public class Menu {
 
             IO.println("--------------------");
         }
+    }
+
+    /**
+     * Displays persistent search statistics retrieved from Redis.
+     */
+    private void showStatistics() {
+        IO.println("\n=== STATISTICS ===");
+        IO.println("Total searches: " + statisticsService.getTotal());
+        IO.println("Cache hits: " + statisticsService.getHits());
+        IO.println("Cache misses: " + statisticsService.getMisses());
+        IO.println(String.format("Cache hit rate: %.2f%%",
+                statisticsService.getHitRate()));
     }
 
     /**
