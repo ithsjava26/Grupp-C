@@ -2,6 +2,11 @@ package org.stickman.documents;
 
 import java.time.Instant;
 
+/**
+ * DocumentModel with all needed fields, constructor
+ * and setters and getters.
+ */
+
 public class DocumentModel {
 
     private String id;
