@@ -70,4 +70,46 @@ class CacheServiceTest {
 
         assertNull(cacheService.get("vector", "cache-test"));
     }
+
+    @Test
+    void testCacheTTL() {
+        cacheService.save("vector", "cache-test", List.of());
+
+        // Verify that the cached result has an expiration time.
+        long ttl = redis.getClient().ttl("cache:vector:cache-test");
+
+        assertTrue(ttl > 0);
+        assertTrue(ttl <= 300);
+    }
+
+    @Test
+    void testInvalidate() {
+        cacheService.save("fulltext", "cache-test", List.of());
+        cacheService.save("vector", "cache-test", List.of());
+
+        // Create temporary statistics and history data.
+        redis.getClient().set("stats:cache-test", "5");
+        redis.getClient().lpush("history:cache-test", "java");
+
+        try {
+            cacheService.invalidate();
+
+            // Verify that cached search results are removed.
+            assertNull(cacheService.get("fulltext", "cache-test"));
+            assertNull(cacheService.get("vector", "cache-test"));
+
+            // Verify that statistics and history remain unchanged.
+            assertEquals("5",
+                    redis.getClient().get("stats:cache-test"));
+
+            assertEquals(List.of("java"),
+                    redis.getClient().lrange("history:cache-test", 0, -1));
+        } finally {
+            // Remove temporary test data.
+            redis.getClient().del(
+                    "stats:cache-test",
+                    "history:cache-test"
+            );
+        }
+    }
 }

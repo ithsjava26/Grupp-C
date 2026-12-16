@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.stickman.model.SearchResult;
 import com.fasterxml.jackson.core.type.TypeReference;
+import java.util.Set;
 
 import java.util.List;
 
@@ -67,6 +68,18 @@ public class CacheService {
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(
                     "Failed to deserialize search results.", e);
+        }
+    }
+
+    /**
+     * Removes all cached search results without affecting
+     * search history or statistics.
+     */
+    public void invalidate() {
+        Set<String> keys = client.keys("cache:*");
+
+        if (!keys.isEmpty()) {
+            client.del(keys.toArray(new String[0]));
         }
     }
 }
