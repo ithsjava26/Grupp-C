@@ -53,55 +53,22 @@ public class DocumentRepository {
     }
 
     /**
-     *  Method to find a document model by its id. If the document is not found, return null.
-     *  Otherwise, return the document model with all necessary mapped fields.
+     *  Method to find a document model by its id. If the document is not found -> document = null.
+     *  Otherwise, return the document model with all necessary mapped fields from mapDocument().
      */
     public DocumentModel findById(String id) {
 
         Document document =
                 collection.find(Filters
-                                .eq("_id", new ObjectId(id)))
-                                .first();
+                        .eq("_id", new ObjectId(id)))
+                        .first();
 
-        if (document == null) {
-            return null;
-        }
-
-        DocumentModel result =
-                new DocumentModel();
-
-        result.setId(
-                document.getObjectId("_id")
-                        .toHexString());
-
-        result.setFileName(
-                document.getString("fileName"));
-
-        result.setFilePath(
-                document.getString("filePath"));
-
-        result.setContent(
-                document.getString("content"));
-
-        result.setHash(
-                document.getString("hash"));
-
-        Date lastModified =
-                document.getDate("lastModified");
-
-        //Converts lastModified from Date to Instant
-        if (lastModified != null) {
-            result.setLastModified(
-                    lastModified.toInstant()
-            );
-        }
-
-        return result;
+        return mapDocument(document);
     }
 
     /**
-     *  Method to find a document model by its hash. If the document is not found, return null.
-     *  Otherwise, return the document model with all necessary mapped fields.
+     *  Method to find a document model by its hash.  If the document is not found -> document = null.
+     *  Otherwise, return the document model with all necessary mapped fields from mapDocument().
      */
     public DocumentModel findByHash(String hash) {
 
@@ -110,95 +77,21 @@ public class DocumentRepository {
                         .eq("hash", hash))
                         .first();
 
-        if (document == null) {
-            return null;
-        }
-
-        DocumentModel result =
-                new DocumentModel();
-
-        result.setId(
-                document.getObjectId("_id")
-                        .toHexString()
-        );
-
-        result.setFileName(
-                document.getString("fileName")
-        );
-
-        result.setFilePath(
-                document.getString("filePath")
-        );
-
-        result.setContent(
-                document.getString("content")
-        );
-
-        result.setHash(
-                document.getString("hash")
-        );
-
-        Date lastModified =
-                document.getDate("lastModified");
-
-        //Converts lastModified from Date to Instant
-        if (lastModified != null) {
-            result.setLastModified(
-                    lastModified.toInstant()
-            );
-        }
-
-        return result;
+        return mapDocument(document);
     }
 
     /**
-     *  Method to find a document model by its file path. If the document is not found, return null.
-     *  Otherwise, return the document model with all necessary mapped fields.
+     *  Method to find a document model by its file path. If the document is not found -> document = null.
+     *  Otherwise, return the document model with all necessary mapped fields from mapDocument().
      */
     public DocumentModel findByFilePath(String filePath) {
 
-        Document document = collection.find(Filters
-                .eq("filePath", filePath))
-                .first();
+        Document document =
+                collection.find(Filters
+                        .eq("filePath", filePath))
+                        .first();
 
-        if (document == null) {
-            return null;
-        }
-
-        DocumentModel result = new DocumentModel();
-
-        result.setId(
-                document.getObjectId("_id")
-                        .toHexString()
-        );
-
-        result.setFileName(
-                document.getString("fileName")
-        );
-
-        result.setFilePath(
-                document.getString("filePath")
-        );
-
-        result.setContent(
-                document.getString("content")
-        );
-
-        result.setHash(
-                document.getString("hash")
-        );
-
-        Date lastModified =
-                document.getDate("lastModified");
-
-        //Converts lastModified from Date to Instant
-        if (lastModified != null) {
-            result.setLastModified(
-                    lastModified.toInstant()
-            );
-        }
-
-        return result;
+        return mapDocument(document);
     }
 
     /**
@@ -250,6 +143,58 @@ public class DocumentRepository {
                 );
 
         return result.getMatchedCount() > 0;
+    }
+
+    /**
+     *  Refactoring method to eliminate duplicate code in all find methods.
+     *  This method converts a MongoDB Document to a DocumentModel by
+     *  mapping the fields from the MongoDB Document to the DocumentModel.
+     *  It is used by all find methods in the DocumentRepository class.
+     *  @param document The MongoDB Document to be converted to a DocumentModel.
+     *  @return The converted DocumentModel. If the document is null from the find methods
+     *  this method also returns null. Otherwise, it returns the converted DocumentModel.
+     *  Special handling is done for the lastModified field, which is converted from Date to Instant.
+     */
+    private DocumentModel mapDocument(Document document) {
+
+        if (document == null) {
+            return null;
+        }
+
+        DocumentModel result = new DocumentModel();
+
+        result.setId(
+                document.getObjectId("_id")
+                        .toHexString()
+        );
+
+        result.setFileName(
+                document.getString("fileName")
+        );
+
+        result.setFilePath(
+                document.getString("filePath")
+        );
+
+        result.setContent(
+                document.getString("content")
+        );
+
+        result.setHash(
+                document.getString("hash")
+        );
+
+        Date lastModified =
+                document.getDate("lastModified");
+
+        //Converts lastModified from Date to Instant
+        if (lastModified != null) {
+            result.setLastModified(
+                    lastModified.toInstant()
+            );
+        }
+
+        return result;
     }
 
 }
