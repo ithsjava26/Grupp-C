@@ -2,6 +2,7 @@ package org.stickman.documents;
 
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
+import com.mongodb.client.model.Filters;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 
@@ -35,6 +36,45 @@ public class DocumentRepository {
                 document.getObjectId("_id");
 
         return id.toHexString();
+    }
+
+    public DocumentModel findById(String id) {
+
+        Document document =
+                collection.find(
+                                Filters.eq(
+                                        "_id",
+                                        new ObjectId(id)))
+                        .first();
+
+        if (document == null) {
+            return null;
+        }
+
+        DocumentModel result =
+                new DocumentModel();
+
+        result.setId(
+                document.getObjectId("_id")
+                        .toHexString());
+
+        result.setFileName(
+                document.getString("fileName"));
+
+        result.setFilePath(
+                document.getString("filePath"));
+
+        result.setContent(
+                document.getString("content"));
+
+        result.setHash(
+                document.getString("hash"));
+
+        result.setLastModified(
+                document.get("lastModified",
+                        java.time.Instant.class));
+
+        return result;
     }
 
 }
