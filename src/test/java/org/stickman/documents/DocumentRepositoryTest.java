@@ -18,6 +18,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * • The document can be retrieved again ✅
  * • Should return null when document is not found ✅
  * • Can handle case when lastModified is not set, instead of setting it to null ✅
+ * • Document can be found by ID  ✅
+ * • Document can be found by Hash  ✅
  * • The MongoDB ↔ DocumentModel mapping works
  */
 
@@ -182,6 +184,66 @@ class DocumentRepositoryTest {
             assertNull(
                     found.getLastModified()
             );
+        }
+    }
+
+    @Test
+    void shouldFindDocumentByHash() {
+
+        try (MongoConnection connection =
+                     new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(
+                            connection.getDatabase());
+
+            String hash =
+                    UUID.randomUUID().toString();
+
+            DocumentModel document =
+                    new DocumentModel(
+                            "guide.txt",
+                            "docs/guide.txt",
+                            "MongoDB content",
+                            hash,
+                            Instant.now()
+                    );
+
+            repository.save(document);
+
+            DocumentModel found =
+                    repository.findByHash(hash);
+
+            assertNotNull(found);
+
+            assertEquals(
+                    hash,
+                    found.getHash()
+            );
+
+            assertEquals(
+                    "guide.txt",
+                    found.getFileName()
+            );
+        }
+    }
+
+    @Test
+    void shouldReturnNullForUnknownHash() {
+
+        try (MongoConnection connection =
+                     new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(
+                            connection.getDatabase());
+
+            DocumentModel found =
+                    repository.findByHash(
+                            UUID.randomUUID().toString()
+                    );
+
+            assertNull(found);
         }
     }
 

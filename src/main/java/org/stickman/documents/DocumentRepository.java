@@ -98,4 +98,56 @@ public class DocumentRepository {
         return result;
     }
 
+    /**
+     *  Method to find a document model by its hash. If the document is not found, return null.
+     *  Otherwise, return the document model with all necessary mapped fields.
+     */
+    public DocumentModel findByHash(String hash) {
+
+        Document document =
+                collection.find(Filters
+                        .eq("hash", hash))
+                        .first();
+
+        if (document == null) {
+            return null;
+        }
+
+        DocumentModel result =
+                new DocumentModel();
+
+        result.setId(
+                document.getObjectId("_id")
+                        .toHexString()
+        );
+
+        result.setFileName(
+                document.getString("fileName")
+        );
+
+        result.setFilePath(
+                document.getString("filePath")
+        );
+
+        result.setContent(
+                document.getString("content")
+        );
+
+        result.setHash(
+                document.getString("hash")
+        );
+
+        Date lastModified =
+                document.getDate("lastModified");
+
+        //Converts lastModified from Date to Instant
+        if (lastModified != null) {
+            result.setLastModified(
+                    lastModified.toInstant()
+            );
+        }
+
+        return result;
+    }
+
 }
