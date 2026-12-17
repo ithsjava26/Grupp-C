@@ -8,7 +8,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 
-
+/**
+ * Handles importing text files into MongoDB.
+ * Validates files, reads their content and stores
+ * documents using DocumentRepository.
+ */
 public class FileImportService {
 
     private final DocumentRepository repository;
@@ -18,6 +22,13 @@ public class FileImportService {
         this.repository = repository;
     }
 
+    /**
+     * Imports a text or Markdown file into MongoDB.
+     * @param path path to the file
+     * @return ID of the imported document
+     * @throws IOException if the file cannot be read
+     * @throws IllegalArgumentException if the file is invalid
+     */
     public String importFile(Path path) throws IOException {
 
         //Checks if file path exists
