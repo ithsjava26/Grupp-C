@@ -1,15 +1,16 @@
 package org.stickman.cli;
 
-import org.stickman.service.MockImportService;
 import org.stickman.model.ImportResult;
-import java.nio.file.Path;
+import org.stickman.model.SearchResponse;
 import org.stickman.model.SearchResult;
-import org.stickman.service.MockFullTextSearchService;
-import org.stickman.service.MockVectorSearchService;
-import java.util.List;
-import java.nio.file.InvalidPathException;
-import org.stickman.service.StatisticsService;
+import org.stickman.service.MockImportService;
+import org.stickman.service.SearchCoordinator;
 import org.stickman.service.SearchHistoryService;
+import org.stickman.service.StatisticsService;
+
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.util.List;
 
 /**
  * Manages the command-line interface of the application.
@@ -20,8 +21,7 @@ public class Menu {
 
     // Temporary services used until the actual implementations are integrated.
     private final MockImportService importService = new MockImportService();
-    private final MockFullTextSearchService fullTextSearchService = new MockFullTextSearchService();
-    private final MockVectorSearchService vectorSearchService = new MockVectorSearchService();
+    private final SearchCoordinator searchCoordinator;
 
     private final StatisticsService statisticsService;
     private final SearchHistoryService searchHistoryService;
@@ -31,11 +31,16 @@ public class Menu {
      *
      * @param statisticsService the service used to retrieve search statistics
      * @param searchHistoryService the service used to manage search history
+     * @param searchCoordinator the search coordinator
      */
-    public Menu(StatisticsService statisticsService,
-                SearchHistoryService searchHistoryService) {
+    public Menu(
+            StatisticsService statisticsService,
+            SearchHistoryService searchHistoryService,
+            SearchCoordinator searchCoordinator) {
+
         this.statisticsService = statisticsService;
         this.searchHistoryService = searchHistoryService;
+        this.searchCoordinator = searchCoordinator;
     }
 
     /**
@@ -239,21 +244,26 @@ public class Menu {
      * @param searchType the type of search to execute
      * @param query the search query
      */
+    /**
+     * Executes a search through the coordinator and displays
+     * the results and cache status.
+     *
+     * @param searchType the type of search
+     * @param query the search query
+     */
     private void executeSearch(String searchType, String query) {
-        List<SearchResult> results;
+        try {
+            SearchResponse response = searchCoordinator.search(searchType, query);
 
-        switch (searchType) {
-            case "fulltext" ->
-                    results = fullTextSearchService.fullTextSearch(query);
-            case "vector" ->
-                    results = vectorSearchService.vectorSearch(query);
-            default -> {
-                IO.println("Invalid search type.");
-                return;
-            }
+            IO.println(response.cacheHit() ? "Cache hit." : "Cache miss.");
+
+            showSearchResults(response.results());
+
+        } catch (IllegalArgumentException e) {
+            IO.println("Invalid search: " + e.getMessage());
+        } catch (IllegalStateException e) {
+            IO.println("Search failed: " + e.getMessage());
         }
-
-        showSearchResults(results);
     }
 
     /**

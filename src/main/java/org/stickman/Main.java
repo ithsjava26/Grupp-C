@@ -2,8 +2,7 @@ package org.stickman;
 
 import org.stickman.cli.Menu;
 import org.stickman.config.RedisConnection;
-import org.stickman.service.StatisticsService;
-import org.stickman.service.SearchHistoryService;
+import org.stickman.service.*;
 
 /**
  * Entry point of the application.
@@ -18,14 +17,29 @@ public class Main {
         RedisConnection redis = new RedisConnection();
 
         try {
-            StatisticsService statisticsService =
-                    new StatisticsService(redis.getClient());
+            CacheService cacheService = new CacheService(redis.getClient());
+            StatisticsService statisticsService = new StatisticsService(redis.getClient());
+            SearchHistoryService searchHistoryService = new SearchHistoryService(redis.getClient());
 
-            SearchHistoryService searchHistoryService =
-                    new SearchHistoryService(redis.getClient());
+            MockFullTextSearchService fullTextSearchService = new MockFullTextSearchService();
+            MockVectorSearchService vectorSearchService = new MockVectorSearchService();
 
-            Menu menu = new Menu(statisticsService, searchHistoryService);
+            SearchCoordinator searchCoordinator = new SearchCoordinator(
+                    cacheService,
+                    statisticsService,
+                    searchHistoryService,
+                    fullTextSearchService,
+                    vectorSearchService
+            );
+
+            Menu menu = new Menu(
+                    statisticsService,
+                    searchHistoryService,
+                    searchCoordinator
+            );
+
             menu.run();
+
         } finally {
             redis.close();
         }
