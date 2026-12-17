@@ -152,6 +152,7 @@ class SearchCoordinatorTest {
         assertEquals(1, statisticsService.getMisses());
         assertEquals(1, statisticsService.getHits());
     }
+
     @Test
     void testFailedSearchIsNotCached() {
         MockFullTextSearchService failingSearchService =

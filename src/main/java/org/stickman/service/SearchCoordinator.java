@@ -1,8 +1,9 @@
 package org.stickman.service;
 
-import org.stickman.model.SearchResult;
-import java.util.List;
 import org.stickman.model.SearchResponse;
+import org.stickman.model.SearchResult;
+
+import java.util.List;
 
 /**
  * Coordinates search execution, caching, statistics

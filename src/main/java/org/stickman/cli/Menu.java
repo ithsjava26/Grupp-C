@@ -239,12 +239,6 @@ public class Menu {
     }
 
     /**
-     * Executes a search based on its type and query.
-     *
-     * @param searchType the type of search to execute
-     * @param query the search query
-     */
-    /**
      * Executes a search through the coordinator and displays
      * the results and cache status.
      *
