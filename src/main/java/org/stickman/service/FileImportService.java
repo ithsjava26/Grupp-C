@@ -187,6 +187,7 @@ public class FileImportService {
         }
 
         int imported = 0;
+        int updated = 0;
         int skipped = 0;
         int failed = 0;
 
@@ -213,10 +214,17 @@ public class FileImportService {
                 }
 
                 try {
-                    importFile(path);
-                    imported++;
 
-                } catch (IOException | IllegalArgumentException e) {
+                    FileImportOutcome outcome = importFileInternal(path);
+
+                    switch (outcome.status()) {
+                        case IMPORTED -> imported++;
+                        case UPDATED -> updated++;
+                        case SKIPPED -> skipped++;
+                    }
+
+                } catch (IOException | RuntimeException e) {
+
                     failed++;
 
                     errors.add(
@@ -234,10 +242,10 @@ public class FileImportService {
 
         return new ImportResult(
                 imported,
-                0,          // updated
+                updated,
                 skipped,
                 failed,
-                0,          // chunksCreated
+                0,          //TODO, when integrated with chunks (Laura)
                 List.copyOf(errors)
         );
     }
@@ -251,7 +259,9 @@ public class FileImportService {
     public ImportResult importPath(Path path) {
 
         if (path == null) {
-            throw new IllegalArgumentException("Path cannot be null");
+            throw new IllegalArgumentException(
+                    "Path cannot be null"
+            );
         }
 
         if (Files.isDirectory(path)) {
@@ -261,17 +271,39 @@ public class FileImportService {
         if (Files.isRegularFile(path)) {
 
             try {
-                importFile(path);
+                FileImportOutcome outcome = importFileInternal(path);
+
+                int imported = 0;
+                int updated = 0;
+                int skipped = 0;
+
+                switch (outcome.status()) {
+                    case IMPORTED -> imported++;
+                    case UPDATED -> updated++;
+                    case SKIPPED -> skipped++;
+                }
 
                 return new ImportResult(
-                        1, 0, 0, 0, 0, List.of()
+                        imported,
+                        updated,
+                        skipped,
+                        0,
+                        0,
+                        List.of()
                 );
 
-            } catch (IOException | IllegalArgumentException e) {
+            } catch (IOException | RuntimeException e) {
 
                 return new ImportResult(
-                        0, 0, 0, 1, 0,
-                        List.of(e.getMessage())
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        List.of(
+                                "Failed to import " + path
+                                        + ": " + e.getMessage()
+                        )
                 );
             }
         }
