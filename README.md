@@ -525,6 +525,246 @@ The implementation is independent of MongoDB, Redis and Ollama, allowing mathema
 
 The calculation has O(n) time complexity for array-backed lists, where n is the number of vector dimensions, and requires O(1) additional space.
 
+## Vector Search
+
+The `VectorSearchService` performs semantic search by comparing
+query embeddings with document chunk embeddings using cosine similarity.
+
+Unlike traditional keyword-based search, vector search retrieves
+documents based on semantic similarity, allowing relevant results
+to be found even when the query and document use different words
+or languages.
+
+### Implementation
+
+The vector search process consists of the following steps:
+
+1. Validate the search query and chunk collection.
+2. Generate an embedding for the search query.
+3. Validate stored chunk embeddings.
+4. Calculate cosine similarity between the query and each compatible chunk.
+5. Construct search results with source metadata and similarity scores.
+6. Sort results by descending similarity score.
+7. Return the five highest-ranking results.
+
+The query embedding is generated only once per search.
+
+### Configuration
+
+| Parameter | Value |
+|---|---|
+| Similarity metric | Cosine similarity |
+| Maximum results | 5 |
+| Embedding model | EmbeddingGemma (default) |
+| Default vector dimensions | 768 |
+| Ranking | Descending similarity score |
+
+### Usage
+
+```java
+EmbeddingService embeddingService = new EmbeddingService();
+
+VectorSearchService vectorSearchService =
+        new VectorSearchService(embeddingService);
+
+List<SearchResult> results =
+        vectorSearchService.vectorSearch("Breaking out of jail", chunks);
+```
+
+The current implementation accepts a collection of embedded chunks
+as a method parameter, allowing independent testing before MongoDB
+integration.
+
+### Search Results
+
+Both full-text search and vector search use the shared
+`SearchResult` record.
+
+Each vector search result contains:
+
+- `documentId` – Identifier of the source document.
+- `fileName` – Name of the source file.
+- `text` – Content of the matching chunk.
+- `score` – Cosine similarity score.
+- `chunkIndex` – Position of the chunk within the source document.
+
+Cosine similarity scores range from -1 to 1.
+Higher scores indicate greater vector similarity.
+
+Scores represent vector similarity rather than confidence
+probabilities or percentages of relevance.
+
+### Embedding Compatibility and Error Handling
+
+To prevent invalid comparisons, the service skips chunks that:
+
+- Are null or missing an embedding.
+- Were generated using a different embedding model.
+- Are missing embedding model metadata.
+- Have incompatible vector dimensions.
+- Contain invalid numeric values.
+- Have zero-magnitude embedding vectors.
+
+Invalid search queries and null chunk collections result in an
+`IllegalArgumentException`.
+
+Communication failures during query embedding generation are
+propagated to the caller as an `IllegalStateException`,
+allowing the CLI to handle failures without terminating
+the application.
+
+An empty chunk collection returns an empty result list without
+generating an unnecessary query embedding.
+
+### Semantic Search Evaluation
+
+A temporary interactive demo was used to evaluate the complete
+standalone vector search pipeline using six embedded documents
+covering different subject areas.
+
+The evaluation included synonym recognition, conceptual similarity,
+multilingual retrieval and unrelated queries.
+
+| Search query | Top result | Similarity |
+|---|---|---:|
+| Breaking out of jail | prison.txt | 0.6222 |
+| A delicious dessert | cooking.txt | 0.4236 |
+| Vilken planet har ringar? | space.txt | 0.5131 |
+| How to repair a broken bicycle | prison.txt | 0.3017 |
+
+All three queries with relevant documents retrieved the expected
+document in first place.
+
+The results demonstrate:
+
+- Semantic retrieval without exact keyword matches.
+- Recognition of synonyms and related concepts.
+- Cross-language retrieval between Swedish and English.
+- Ranking based on semantic similarity.
+
+The unrelated bicycle query returned lower similarity scores
+and a smaller difference between the two highest-ranking results.
+
+No minimum similarity threshold is currently applied.
+The service returns the closest available matches, even when
+no genuinely relevant document exists.
+
+A larger evaluation dataset would be required to establish
+a reliable relevance threshold.
+
+### Performance Observations
+
+Search execution time was measured during the interactive demo
+with six embedded chunks stored in memory.
+
+| Search query | Execution time |
+|---|---:|
+| Breaking out of jail | 40.17 ms |
+| A delicious dessert | 24.12 ms |
+| Vilken planet har ringar? | 23.53 ms |
+| How to repair a broken bicycle | 31.42 ms |
+| **Average** | **29.81 ms** |
+
+These measurements include query embedding generation,
+HTTP communication with Ollama, cosine similarity calculations
+and result ranking.
+
+Additional observations during fault simulation:
+
+| Scenario | Execution time |
+|---|---:|
+| Search with a corrupted chunk present | 21.98 ms |
+| Repeated search | 17.45 ms |
+| First search after restarting Ollama | 4642.15 ms |
+
+The increased execution time after restarting Ollama is likely
+associated with model loading and initialization.
+
+These observations illustrate the potential performance difference
+between cold and warm inference, as well as the potential benefit
+of Redis caching for repeated searches.
+
+The measurements are preliminary observations rather than
+a controlled scalability benchmark.
+
+MongoDB retrieval and Redis caching were not included
+in these measurements.
+
+### Fault Simulation
+
+Manual fault simulations were performed to evaluate robustness
+and controlled error handling.
+
+| Scenario | Observed behaviour | Status |
+|---|---|---|
+| Blank search query | Validation message displayed by the demo | Passed |
+| Corrupted embedding | Incompatible chunk excluded from results | Passed |
+| Search with corrupted data | Valid rankings and scores remained unchanged | Passed |
+| Ollama unavailable | Communication failure detected | Passed |
+| Failed search | Error displayed without terminating the demo | Passed |
+| Ollama restarted | Search functionality recovered without restarting Java | Passed |
+
+The corrupted embedding was simulated by introducing a chunk
+containing a three-dimensional vector instead of the expected
+768 dimensions.
+
+The original search was repeated after introducing the corrupted
+chunk, producing identical rankings and displayed similarity scores.
+
+### Testing
+
+The vector search implementation is covered by:
+
+- `VectorSearchServiceTest.java` – 24 unit tests.
+- `VectorSearchServiceIT.java` – 7 integration tests.
+
+Unit tests use a fake embedding service to provide deterministic
+vectors without requiring external services.
+
+Integration tests use the actual local embedding model and
+the complete chunking, embedding and vector search pipeline.
+
+Test coverage includes:
+
+- Input and dependency validation.
+- Query embedding generation.
+- Similarity ranking.
+- Result limits.
+- Source metadata preservation.
+- Embedding model compatibility.
+- Vector dimension compatibility.
+- Invalid numeric values and zero-magnitude stored vectors.
+- Exception propagation.
+- Semantic and paraphrased queries.
+- Swedish and cross-language retrieval.
+
+All 31 vector search tests passed.
+
+### Design Decisions and Limitations
+
+The current implementation performs an exhaustive comparison
+against all supplied compatible chunk embeddings.
+
+For N chunks with D-dimensional embeddings, the similarity
+calculation has a time complexity of O(N × D).
+Sorting all valid results adds O(M log M) complexity,
+where M is the number of valid results.
+
+This approach was selected for its simplicity, transparency
+and suitability for the project's expected dataset size.
+
+Current limitations:
+
+- All supplied chunks are evaluated for each uncached search.
+- Incompatible stored embeddings are silently skipped.
+- No minimum relevance threshold is applied.
+- Invalid zero-magnitude query embeddings are not handled separately.
+- MongoDB retrieval and Redis caching are pending integration.
+
+Future improvements could include configurable result limits,
+relevance filtering, diagnostic logging and more efficient
+vector indexing for larger datasets.
+
 ## MongoDB
 
 MongoDB runs locally through Docker Compose.
