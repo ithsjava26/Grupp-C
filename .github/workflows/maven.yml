@@ -20,15 +20,15 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Get Java Version
         run: |
           Java_Version=$(mvn help:evaluate "-Dexpression=maven.compiler.release" -q -DforceStdout | sed -e 's/^1\./1.0./')
           echo "Java_Version=$Java_Version" >> $GITHUB_ENV
-      - name: Set up JDK ${{ env.Java_Version }}
-        uses: actions/setup-java@v5
+      - name: Set up JDK 27
+        uses: actions/setup-java@v6
         with:
-          java-version: ${{ env.Java_Version }}
+          java-version: '27'
           distribution: 'temurin'
           cache: maven
       - name: Compile with Maven
