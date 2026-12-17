@@ -67,11 +67,13 @@ public class CacheService {
     /**
      * Retrieves cached search results.
      * Returns null if the cache key does not exist.
+     * Rejects null lists and lists containing null results.
      *
      * @param searchType the type of search
      * @param query the search query
      * @return cached search results or null on a cache miss
      * @throws IllegalStateException if deserialization fails
+     * or cached results contain invalid null values
      * @throws redis.clients.jedis.exceptions.JedisException if Redis fails
      */
     public List<SearchResult> get(String searchType, String query) {
@@ -84,8 +86,17 @@ public class CacheService {
         }
 
         try {
-            return objectMapper.readValue(
+            List<SearchResult> results = objectMapper.readValue(
                     json, new TypeReference<List<SearchResult>>() {});
+
+            // Reject invalid cached results before they reach the CLI.
+            if (results == null || results.contains(null)) {
+                throw new IllegalStateException(
+                        "Cached search results contain invalid data.");
+            }
+
+            return results;
+
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(
                     "Failed to deserialize search results.", e);

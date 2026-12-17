@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * Integration tests for the search coordinator.
  * Verifies caching, statistics, search history
- * and recovery from Redis failures.
+ * and recovery from Redis failures and invalid cached data.
  */
 class SearchCoordinatorTest {
 
@@ -295,6 +295,64 @@ class SearchCoordinatorTest {
 
         assertTrue(second.cacheHit());
         assertEquals(first.results(), second.results());
+        assertEquals(1, statisticsService.getHits());
+    }
+
+    @Test
+    void testCachedNullListIsReplaced() {
+        redis.getClient().setex(
+                "cache:fulltext:" + QUERY,
+                300,
+                "null"
+        );
+
+        SearchResponse first = assertDoesNotThrow(
+                () -> searchCoordinator.search("fulltext", QUERY)
+        );
+
+        assertFalse(first.cacheHit());
+        assertNotNull(first.results());
+        assertFalse(first.results().isEmpty());
+
+        assertEquals(0, statisticsService.getHits());
+        assertEquals(0, statisticsService.getMisses());
+
+        SearchResponse second = searchCoordinator.search("fulltext", QUERY);
+
+        assertTrue(second.cacheHit());
+        assertEquals(first.results(), second.results());
+
+        assertEquals(2, statisticsService.getTotal());
+        assertEquals(1, statisticsService.getHits());
+    }
+
+    @Test
+    void testCachedNullResultIsReplaced() {
+        redis.getClient().setex(
+                "cache:fulltext:" + QUERY,
+                300,
+                "[null]"
+        );
+
+        SearchResponse first = assertDoesNotThrow(
+                () -> searchCoordinator.search("fulltext", QUERY)
+        );
+
+        assertFalse(first.cacheHit());
+        assertNotNull(first.results());
+        assertFalse(first.results().isEmpty());
+        assertTrue(first.results().stream().allMatch(
+                result -> result != null));
+
+        assertEquals(0, statisticsService.getHits());
+        assertEquals(0, statisticsService.getMisses());
+
+        SearchResponse second = searchCoordinator.search("fulltext", QUERY);
+
+        assertTrue(second.cacheHit());
+        assertEquals(first.results(), second.results());
+
+        assertEquals(2, statisticsService.getTotal());
         assertEquals(1, statisticsService.getHits());
     }
 
