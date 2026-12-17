@@ -2,12 +2,14 @@ package org.stickman.service;
 
 import org.stickman.model.SearchResponse;
 import org.stickman.model.SearchResult;
+import redis.clients.jedis.exceptions.JedisException;
 
 import java.util.List;
 
 /**
  * Coordinates search execution, caching, statistics
  * and search history.
+ * Allows searches to continue when Redis operations fail.
  */
 public class SearchCoordinator {
 
@@ -44,7 +46,9 @@ public class SearchCoordinator {
 
     /**
      * Executes a search using cached results when available.
-     * Records valid search attempts in statistics and history.
+     * Attempts to record valid searches in statistics and history.
+     * Continues without Redis if cache, statistics or history
+     * operations fail.
      *
      * @param searchType the type of search (fulltext or vector)
      * @param query the search query
@@ -62,17 +66,46 @@ public class SearchCoordinator {
             throw new IllegalArgumentException("Search query cannot be empty.");
         }
 
-        statisticsService.incrementTotal();
-        searchHistoryService.addSearch(searchType, query);
+        try {
+            statisticsService.incrementTotal();
+        } catch (JedisException e) {
+            System.err.println("Warning: Failed to update total searches.");
+        }
 
-        List<SearchResult> cachedResults = cacheService.get(searchType, query);
+        try {
+            searchHistoryService.addSearch(searchType, query);
+        } catch (JedisException e) {
+            System.err.println("Warning: Failed to update search history.");
+        }
+
+        List<SearchResult> cachedResults = null;
+        boolean cacheReadSuccessful = false;
+
+        try {
+            cachedResults = cacheService.get(searchType, query);
+            cacheReadSuccessful = true;
+        } catch (JedisException | IllegalStateException e) {
+            System.err.println("Warning: Failed to read cached search results.");
+        }
 
         if (cachedResults != null) {
-            statisticsService.incrementHits();
+            try {
+                statisticsService.incrementHits();
+            } catch (JedisException e) {
+                System.err.println("Warning: Failed to update cache hits.");
+            }
+
             return new SearchResponse(cachedResults, true);
         }
 
-        statisticsService.incrementMisses();
+        // Only record a cache miss if the cache lookup succeeded.
+        if (cacheReadSuccessful) {
+            try {
+                statisticsService.incrementMisses();
+            } catch (JedisException e) {
+                System.err.println("Warning: Failed to update cache misses.");
+            }
+        }
 
         List<SearchResult> results = switch (searchType) {
             case "fulltext" -> fullTextSearchService.fullTextSearch(query);
@@ -80,7 +113,11 @@ public class SearchCoordinator {
             default -> throw new IllegalArgumentException("Invalid search type.");
         };
 
-        cacheService.save(searchType, query, results);
+        try {
+            cacheService.save(searchType, query, results);
+        } catch (JedisException | IllegalStateException e) {
+            System.err.println("Warning: Failed to cache search results.");
+        }
 
         return new SearchResponse(results, false);
     }

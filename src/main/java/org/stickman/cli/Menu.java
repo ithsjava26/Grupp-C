@@ -7,6 +7,7 @@ import org.stickman.service.MockImportService;
 import org.stickman.service.SearchCoordinator;
 import org.stickman.service.SearchHistoryService;
 import org.stickman.service.StatisticsService;
+import redis.clients.jedis.exceptions.JedisException;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -19,15 +20,15 @@ import java.util.List;
  */
 public class Menu {
 
-    // Temporary services used until the actual implementations are integrated.
+    // Temporary import service used until the actual implementation is integrated.
     private final MockImportService importService = new MockImportService();
-    private final SearchCoordinator searchCoordinator;
 
+    private final SearchCoordinator searchCoordinator;
     private final StatisticsService statisticsService;
     private final SearchHistoryService searchHistoryService;
 
     /**
-     * Initializes the menu with statistics and search history services.
+     * Initializes the menu with the required services.
      *
      * @param statisticsService the service used to retrieve search statistics
      * @param searchHistoryService the service used to manage search history
@@ -127,8 +128,8 @@ public class Menu {
     }
 
     /**
-     * Prompts the user for a search query and delegates
-     * valid input to the full-text search service.
+     * Prompts the user for a full-text search query
+     * and delegates the search to the coordinator.
      */
     private void fullTextSearch() {
         String query = IO.readln("Enter search query: ");
@@ -142,8 +143,8 @@ public class Menu {
     }
 
     /**
-     * Prompts the user for a search query and delegates
-     * valid input to the vector search service.
+     * Prompts the user for a vector search query
+     * and delegates the search to the coordinator.
      */
     private void vectorSearch() {
         String query = IO.readln("Enter search query: ");
@@ -188,9 +189,17 @@ public class Menu {
     /**
      * Displays the most recent searches retrieved from Redis.
      * Separates the search type from the original query.
+     * Returns to the main menu if Redis retrieval fails.
      */
     private void showSearchHistory() {
-        List<String> history = searchHistoryService.getHistory();
+        List<String> history;
+
+        try {
+            history = searchHistoryService.getHistory();
+        } catch (JedisException e) {
+            IO.println("Search history is currently unavailable.");
+            return;
+        }
 
         IO.println("\n=== SEARCH HISTORY ===");
 
@@ -204,6 +213,7 @@ public class Menu {
 
             IO.println((i + 1) + ". [" + entry[0] + "] " + entry[1]);
         }
+
         String choice = IO.readln("Select a search or 0 to return: ");
 
         try {
@@ -228,19 +238,30 @@ public class Menu {
 
     /**
      * Displays persistent search statistics retrieved from Redis.
+     * Returns to the main menu if statistics retrieval fails.
      */
     private void showStatistics() {
-        IO.println("\n=== STATISTICS ===");
-        IO.println("Total searches: " + statisticsService.getTotal());
-        IO.println("Cache hits: " + statisticsService.getHits());
-        IO.println("Cache misses: " + statisticsService.getMisses());
-        IO.println(String.format("Cache hit rate: %.2f%%",
-                statisticsService.getHitRate()));
+        try {
+            long total = statisticsService.getTotal();
+            long hits = statisticsService.getHits();
+            long misses = statisticsService.getMisses();
+            double hitRate = statisticsService.getHitRate();
+
+            IO.println("\n=== STATISTICS ===");
+            IO.println("Total searches: " + total);
+            IO.println("Cache hits: " + hits);
+            IO.println("Cache misses: " + misses);
+            IO.println(String.format("Cache hit rate: %.2f%%", hitRate));
+
+        } catch (JedisException | NumberFormatException e) {
+            IO.println("Search statistics are currently unavailable.");
+        }
     }
 
     /**
      * Executes a search through the coordinator and displays
      * the results and cache status.
+     * Handles search failures without terminating the CLI.
      *
      * @param searchType the type of search
      * @param query the search query
@@ -249,13 +270,15 @@ public class Menu {
         try {
             SearchResponse response = searchCoordinator.search(searchType, query);
 
-            IO.println(response.cacheHit() ? "Cache hit." : "Cache miss.");
+            IO.println(response.cacheHit()
+                    ? "Cache hit."
+                    : "Results retrieved without cache.");
 
             showSearchResults(response.results());
 
         } catch (IllegalArgumentException e) {
             IO.println("Invalid search: " + e.getMessage());
-        } catch (IllegalStateException e) {
+        } catch (IllegalStateException | JedisException e) {
             IO.println("Search failed: " + e.getMessage());
         }
     }

@@ -20,6 +20,8 @@ public class RedisConnection {
 
     /**
      * Returns the existing Redis client for reuse by other services.
+     *
+     * @return the shared Redis client
      */
     public RedisClient getClient() {
         return client;

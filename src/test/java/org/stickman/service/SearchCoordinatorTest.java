@@ -1,4 +1,3 @@
-
 package org.stickman.service;
 
 import org.junit.jupiter.api.AfterEach;
@@ -7,11 +6,16 @@ import org.junit.jupiter.api.Test;
 import org.stickman.config.RedisConnection;
 import org.stickman.model.SearchResponse;
 import org.stickman.model.SearchResult;
+import redis.clients.jedis.exceptions.JedisConnectionException;
+
 import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Integration tests for the search coordinator.
+ * Verifies caching, statistics, search history
+ * and recovery from Redis failures.
  */
 class SearchCoordinatorTest {
 
@@ -28,6 +32,8 @@ class SearchCoordinatorTest {
     @BeforeEach
     void setUp() {
         redis = new RedisConnection();
+
+        clearTestData();
 
         cacheService = new CacheService(redis.getClient());
         statisticsService = new StatisticsService(
@@ -46,6 +52,17 @@ class SearchCoordinatorTest {
 
     @AfterEach
     void tearDown() {
+        try {
+            clearTestData();
+        } finally {
+            redis.close();
+        }
+    }
+
+    /**
+     * Removes Redis keys belonging to this test class.
+     */
+    private void clearTestData() {
         redis.getClient().del(
                 "cache:fulltext:" + QUERY,
                 "cache:vector:" + QUERY,
@@ -54,8 +71,6 @@ class SearchCoordinatorTest {
                 STATS_PREFIX + "hits",
                 STATS_PREFIX + "misses"
         );
-
-        redis.close();
     }
 
     @Test
@@ -113,7 +128,7 @@ class SearchCoordinatorTest {
         searchCoordinator.search("vector", QUERY);
 
         assertEquals(
-                java.util.List.of(
+                List.of(
                         "vector:" + QUERY,
                         "fulltext:" + QUERY
                 ),
@@ -159,7 +174,8 @@ class SearchCoordinatorTest {
                 new MockFullTextSearchService() {
                     @Override
                     public List<SearchResult> fullTextSearch(String query) {
-                        throw new IllegalStateException("Simulated search failure");
+                        throw new IllegalStateException(
+                                "Simulated search failure");
                     }
                 };
 
@@ -185,6 +201,239 @@ class SearchCoordinatorTest {
         assertEquals(
                 List.of("fulltext:" + QUERY),
                 searchHistoryService.getHistory()
+        );
+    }
+
+    @Test
+    void testSearchContinuesWhenCacheReadFails() {
+        CacheService failingCacheService =
+                new CacheService(redis.getClient()) {
+                    @Override
+                    public List<SearchResult> get(
+                            String searchType, String query) {
+                        throw new JedisConnectionException(
+                                "Simulated cache read failure");
+                    }
+                };
+
+        SearchCoordinator failingCoordinator = new SearchCoordinator(
+                failingCacheService,
+                statisticsService,
+                searchHistoryService,
+                new MockFullTextSearchService(),
+                new MockVectorSearchService()
+        );
+
+        SearchResponse response = assertDoesNotThrow(
+                () -> failingCoordinator.search("fulltext", QUERY)
+        );
+
+        assertFalse(response.cacheHit());
+        assertFalse(response.results().isEmpty());
+
+        assertEquals(1, statisticsService.getTotal());
+        assertEquals(0, statisticsService.getHits());
+        assertEquals(0, statisticsService.getMisses());
+
+        assertEquals(
+                response.results(),
+                cacheService.get("fulltext", QUERY)
+        );
+    }
+
+    @Test
+    void testSearchContinuesWhenCacheWriteFails() {
+        CacheService failingCacheService =
+                new CacheService(redis.getClient()) {
+                    @Override
+                    public void save(
+                            String searchType,
+                            String query,
+                            List<SearchResult> results) {
+                        throw new JedisConnectionException(
+                                "Simulated cache write failure");
+                    }
+                };
+
+        SearchCoordinator failingCoordinator = new SearchCoordinator(
+                failingCacheService,
+                statisticsService,
+                searchHistoryService,
+                new MockFullTextSearchService(),
+                new MockVectorSearchService()
+        );
+
+        SearchResponse response = assertDoesNotThrow(
+                () -> failingCoordinator.search("fulltext", QUERY)
+        );
+
+        assertFalse(response.cacheHit());
+        assertFalse(response.results().isEmpty());
+        assertNull(cacheService.get("fulltext", QUERY));
+
+        assertEquals(1, statisticsService.getTotal());
+        assertEquals(1, statisticsService.getMisses());
+    }
+
+    @Test
+    void testInvalidCachedJsonIsReplaced() {
+        redis.getClient().setex(
+                "cache:fulltext:" + QUERY,
+                300,
+                "invalid-json"
+        );
+
+        SearchResponse first = assertDoesNotThrow(
+                () -> searchCoordinator.search("fulltext", QUERY)
+        );
+
+        assertFalse(first.cacheHit());
+        assertFalse(first.results().isEmpty());
+        assertEquals(0, statisticsService.getMisses());
+
+        SearchResponse second = searchCoordinator.search("fulltext", QUERY);
+
+        assertTrue(second.cacheHit());
+        assertEquals(first.results(), second.results());
+        assertEquals(1, statisticsService.getHits());
+    }
+
+    @Test
+    void testSearchContinuesWhenTotalUpdateFails() {
+        StatisticsService failingStatisticsService =
+                new StatisticsService(redis.getClient(), STATS_PREFIX) {
+                    @Override
+                    public void incrementTotal() {
+                        throw new JedisConnectionException(
+                                "Simulated total update failure");
+                    }
+                };
+
+        SearchCoordinator failingCoordinator = new SearchCoordinator(
+                cacheService,
+                failingStatisticsService,
+                searchHistoryService,
+                new MockFullTextSearchService(),
+                new MockVectorSearchService()
+        );
+
+        SearchResponse response = assertDoesNotThrow(
+                () -> failingCoordinator.search("fulltext", QUERY)
+        );
+
+        assertFalse(response.cacheHit());
+        assertFalse(response.results().isEmpty());
+
+        assertEquals(0, statisticsService.getTotal());
+        assertEquals(1, statisticsService.getMisses());
+
+        assertEquals(
+                List.of("fulltext:" + QUERY),
+                searchHistoryService.getHistory()
+        );
+    }
+
+    @Test
+    void testCachedResultsAreReturnedWhenHitUpdateFails() {
+        SearchResponse first = searchCoordinator.search("fulltext", QUERY);
+
+        StatisticsService failingStatisticsService =
+                new StatisticsService(redis.getClient(), STATS_PREFIX) {
+                    @Override
+                    public void incrementHits() {
+                        throw new JedisConnectionException(
+                                "Simulated hit update failure");
+                    }
+                };
+
+        SearchCoordinator failingCoordinator = new SearchCoordinator(
+                cacheService,
+                failingStatisticsService,
+                searchHistoryService,
+                new MockFullTextSearchService(),
+                new MockVectorSearchService()
+        );
+
+        SearchResponse response = assertDoesNotThrow(
+                () -> failingCoordinator.search("fulltext", QUERY)
+        );
+
+        assertTrue(response.cacheHit());
+        assertEquals(first.results(), response.results());
+
+        assertEquals(2, statisticsService.getTotal());
+        assertEquals(0, statisticsService.getHits());
+        assertEquals(1, statisticsService.getMisses());
+    }
+
+    @Test
+    void testSearchContinuesWhenMissUpdateFails() {
+        StatisticsService failingStatisticsService =
+                new StatisticsService(redis.getClient(), STATS_PREFIX) {
+                    @Override
+                    public void incrementMisses() {
+                        throw new JedisConnectionException(
+                                "Simulated miss update failure");
+                    }
+                };
+
+        SearchCoordinator failingCoordinator = new SearchCoordinator(
+                cacheService,
+                failingStatisticsService,
+                searchHistoryService,
+                new MockFullTextSearchService(),
+                new MockVectorSearchService()
+        );
+
+        SearchResponse response = assertDoesNotThrow(
+                () -> failingCoordinator.search("fulltext", QUERY)
+        );
+
+        assertFalse(response.cacheHit());
+        assertFalse(response.results().isEmpty());
+
+        assertEquals(1, statisticsService.getTotal());
+        assertEquals(0, statisticsService.getMisses());
+
+        assertEquals(
+                response.results(),
+                cacheService.get("fulltext", QUERY)
+        );
+    }
+
+    @Test
+    void testSearchContinuesWhenHistoryUpdateFails() {
+        SearchHistoryService failingHistoryService =
+                new SearchHistoryService(redis.getClient(), HISTORY_KEY) {
+                    @Override
+                    public void addSearch(String searchType, String query) {
+                        throw new JedisConnectionException(
+                                "Simulated history update failure");
+                    }
+                };
+
+        SearchCoordinator failingCoordinator = new SearchCoordinator(
+                cacheService,
+                statisticsService,
+                failingHistoryService,
+                new MockFullTextSearchService(),
+                new MockVectorSearchService()
+        );
+
+        SearchResponse response = assertDoesNotThrow(
+                () -> failingCoordinator.search("fulltext", QUERY)
+        );
+
+        assertFalse(response.cacheHit());
+        assertFalse(response.results().isEmpty());
+
+        assertTrue(searchHistoryService.getHistory().isEmpty());
+        assertEquals(1, statisticsService.getTotal());
+        assertEquals(1, statisticsService.getMisses());
+
+        assertEquals(
+                response.results(),
+                cacheService.get("fulltext", QUERY)
         );
     }
 }
