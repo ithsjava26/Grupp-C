@@ -502,4 +502,259 @@ class FileImportServiceTest {
         }
     }
 
+    @Test
+    void shouldSkipUnchangedFile(@TempDir Path tempDir) throws IOException {
+
+        Path file = tempDir.resolve("duplicate.txt");
+
+        Files.writeString(file, "Original content");
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(connection.getDatabase());
+
+            FileImportService service =
+                    new FileImportService(repository);
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase().getCollection("documents");
+
+            String filePath = file.toAbsolutePath()
+                    .normalize()
+                    .toString();
+
+            try {
+                ImportResult first = service.importPath(file);
+                ImportResult second = service.importPath(file);
+
+                assertEquals(1, first.imported());
+                assertEquals(0, first.updated());
+                assertEquals(0, first.skipped());
+
+                assertEquals(0, second.imported());
+                assertEquals(0, second.updated());
+                assertEquals(1, second.skipped());
+
+                assertEquals(
+                        1,
+                        collection.countDocuments(
+                                Filters.eq("filePath", filePath)
+                        )
+                );
+
+            } finally {
+                collection.deleteMany(
+                        Filters.eq("filePath", filePath)
+                );
+            }
+        }
+    }
+
+    @Test
+    void shouldUpdateModifiedFile(@TempDir Path tempDir) throws IOException {
+
+        Path file = tempDir.resolve("updated.txt");
+
+        Files.writeString(file, "Original content");
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(connection.getDatabase());
+
+            FileImportService service =
+                    new FileImportService(repository);
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase().getCollection("documents");
+
+            String filePath = file.toAbsolutePath()
+                    .normalize()
+                    .toString();
+
+            try {
+                ImportResult first = service.importPath(file);
+
+                assertEquals(1, first.imported());
+
+                DocumentModel original =
+                        repository.findByFilePath(filePath);
+
+                assertNotNull(original);
+
+                String originalId = original.getId();
+                String originalHash = original.getHash();
+
+                // Modify the file content.
+                Files.writeString(file, "Updated content");
+
+                ImportResult second = service.importPath(file);
+
+                assertEquals(0, second.imported());
+                assertEquals(1, second.updated());
+                assertEquals(0, second.skipped());
+
+                DocumentModel updated =
+                        repository.findByFilePath(filePath);
+
+                assertNotNull(updated);
+
+                assertEquals(
+                        originalId,
+                        updated.getId()
+                );
+
+                assertEquals(
+                        "Updated content",
+                        updated.getContent()
+                );
+
+                assertNotEquals(
+                        originalHash,
+                        updated.getHash()
+                );
+
+                assertEquals(
+                        1,
+                        collection.countDocuments(
+                                Filters.eq("filePath", filePath)
+                        )
+                );
+
+            } finally {
+                collection.deleteMany(
+                        Filters.eq("filePath", filePath)
+                );
+            }
+        }
+    }
+
+    @Test
+    void shouldImportDifferentFilesWithSameContent(@TempDir Path tempDir) throws IOException {
+
+        Path first = tempDir.resolve("first.txt");
+        Path second = tempDir.resolve("second.txt");
+
+        Files.writeString(first, "Same content");
+        Files.writeString(second, "Same content");
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(connection.getDatabase());
+
+            FileImportService service =
+                    new FileImportService(repository);
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase().getCollection("documents");
+
+            List<String> paths = List.of(
+                    first.toAbsolutePath().normalize().toString(),
+                    second.toAbsolutePath().normalize().toString()
+            );
+
+            try {
+                ImportResult result = service.importPath(tempDir);
+
+                assertEquals(2, result.imported());
+                assertEquals(0, result.updated());
+                assertEquals(0, result.skipped());
+
+                DocumentModel firstDocument =
+                        repository.findByFilePath(paths.get(0));
+
+                DocumentModel secondDocument =
+                        repository.findByFilePath(paths.get(1));
+
+                assertNotNull(firstDocument);
+                assertNotNull(secondDocument);
+
+                assertNotEquals(
+                        firstDocument.getId(),
+                        secondDocument.getId()
+                );
+
+                assertEquals(
+                        firstDocument.getHash(),
+                        secondDocument.getHash()
+                );
+
+                assertEquals(
+                        2,
+                        collection.countDocuments(
+                                Filters.in("filePath", paths)
+                        )
+                );
+
+            } finally {
+                collection.deleteMany(
+                        Filters.in("filePath", paths)
+                );
+            }
+        }
+    }
+
+    @Test
+    void shouldCountUpdatedFilesInDirectory(@TempDir Path tempDir) throws IOException {
+
+        Path first = tempDir.resolve("first.txt");
+        Path second = tempDir.resolve("second.md");
+
+        Files.writeString(first, "Original content");
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(connection.getDatabase());
+
+            FileImportService service =
+                    new FileImportService(repository);
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase().getCollection("documents");
+
+            List<String> paths = List.of(
+                    first.toAbsolutePath().normalize().toString(),
+                    second.toAbsolutePath().normalize().toString()
+            );
+
+            try {
+                // Import the first file.
+                ImportResult firstImport = service.importPath(first);
+
+                assertEquals(1, firstImport.imported());
+
+                // Modify the existing file.
+                Files.writeString(first, "Updated content");
+
+                // Create a new file.
+                Files.writeString(second, "# New document");
+
+                // Import the entire directory.
+                ImportResult result = service.importDirectory(tempDir);
+
+                assertEquals(1, result.imported());
+                assertEquals(1, result.updated());
+                assertEquals(0, result.skipped());
+                assertEquals(0, result.failed());
+
+                assertTrue(result.errors().isEmpty());
+
+                assertEquals(
+                        2,
+                        collection.countDocuments(
+                                Filters.in("filePath", paths)
+                        )
+                );
+
+            } finally {
+                collection.deleteMany(
+                        Filters.in("filePath", paths)
+                );
+            }
+        }
+    }
+
 }
