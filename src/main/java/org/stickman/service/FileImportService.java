@@ -2,11 +2,17 @@ package org.stickman.service;
 
 import org.stickman.documents.DocumentModel;
 import org.stickman.documents.DocumentRepository;
+import org.stickman.model.ImportResult;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Stream;
 
 /**
  * Handles importing text files into MongoDB.
@@ -93,6 +99,117 @@ public class FileImportService {
 
         return fileName.endsWith(".txt")
                 || fileName.endsWith(".md");
+    }
+
+    /**
+     * Imports supported text files from a directory.
+     * @param directory path to the directory
+     * @return summary of imported, skipped and failed files
+     * @throws IllegalArgumentException if the directory is invalid
+     * @throws UncheckedIOException if the directory cannot be read
+     */
+    public ImportResult importDirectory(Path directory) {
+
+        //Control the directory
+        if (directory == null || !Files.isDirectory(directory)) {
+            throw new IllegalArgumentException(
+                    "Invalid directory: " + directory
+            );
+        }
+
+        int imported = 0;
+        int skipped = 0;
+        int failed = 0;
+
+        List<String> errors = new ArrayList<>();
+
+        //Read the directory
+        try (Stream<Path> files = Files.list(directory)) {
+
+            for (Path path : files.sorted().toList()) {
+
+                if (!Files.isRegularFile(path)) {
+                    skipped++;
+                    continue;
+                }
+
+                String fileName = path.getFileName()
+                        .toString()
+                        .toLowerCase(Locale.ROOT);
+
+                if (!fileName.endsWith(".txt")
+                        && !fileName.endsWith(".md")) {
+                    skipped++;
+                    continue;
+                }
+
+                try {
+                    importFile(path);
+                    imported++;
+
+                } catch (IOException | IllegalArgumentException e) {
+                    failed++;
+
+                    errors.add(
+                            "Failed to import " + path + ": "
+                                    + e.getMessage()
+                    );
+                }
+            }
+
+        } catch (IOException e) {
+            throw new UncheckedIOException(
+                    "Could not read directory: " + directory, e
+            );
+        }
+
+        return new ImportResult(
+                imported,
+                0,          // updated
+                skipped,
+                failed,
+                0,          // chunksCreated
+                List.copyOf(errors)
+        );
+    }
+
+    /**
+     * Imports a file or directory from the given path.
+     * @param path path to a file or directory
+     * @return summary of the import operation
+     * @throws IllegalArgumentException if the path is invalid
+     */
+    public ImportResult importPath(Path path) {
+
+        if (path == null) {
+            throw new IllegalArgumentException("Path cannot be null");
+        }
+
+        if (Files.isDirectory(path)) {
+            return importDirectory(path);
+        }
+
+        if (Files.isRegularFile(path)) {
+
+            try {
+                importFile(path);
+
+                return new ImportResult(
+                        1, 0, 0, 0, 0, List.of()
+                );
+
+            } catch (IOException | IllegalArgumentException e) {
+
+                return new ImportResult(
+                        0, 0, 0, 1, 0,
+                        List.of(e.getMessage())
+                );
+            }
+        }
+
+        throw new IllegalArgumentException(
+                "Invalid path: " + path
+        );
     }
 
 }
