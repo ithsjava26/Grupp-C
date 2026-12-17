@@ -9,6 +9,7 @@ import org.stickman.service.MockVectorSearchService;
 import java.util.List;
 import java.nio.file.InvalidPathException;
 import org.stickman.service.StatisticsService;
+import org.stickman.service.SearchHistoryService;
 
 /**
  * Manages the command-line interface of the application.
@@ -23,14 +24,18 @@ public class Menu {
     private final MockVectorSearchService vectorSearchService = new MockVectorSearchService();
 
     private final StatisticsService statisticsService;
+    private final SearchHistoryService searchHistoryService;
 
     /**
-     * Initializes the menu with the statistics service.
+     * Initializes the menu with statistics and search history services.
      *
      * @param statisticsService the service used to retrieve search statistics
+     * @param searchHistoryService the service used to manage search history
      */
-    public Menu(StatisticsService statisticsService) {
+    public Menu(StatisticsService statisticsService,
+                SearchHistoryService searchHistoryService) {
         this.statisticsService = statisticsService;
+        this.searchHistoryService = searchHistoryService;
     }
 
     /**
@@ -49,8 +54,7 @@ public class Menu {
                 case "2" -> importDirectory();
                 case "3" -> fullTextSearch();
                 case "4" -> vectorSearch();
-                // Placeholder until search history is integrated.
-                case "5" -> IO.println("Search history");
+                case "5" -> showSearchHistory();
                 case "6" -> showStatistics();
                 case "0" -> running = false;
                 default -> IO.println("Invalid option.");
@@ -129,8 +133,7 @@ public class Menu {
             return;
         }
 
-        List<SearchResult> results = fullTextSearchService.fullTextSearch(query);
-        showSearchResults(results);
+        executeSearch("fulltext", query);
     }
 
     /**
@@ -145,8 +148,7 @@ public class Menu {
             return;
         }
 
-        List<SearchResult> results = vectorSearchService.vectorSearch(query);
-        showSearchResults(results);
+        executeSearch("vector", query);
     }
 
     /**
@@ -179,6 +181,47 @@ public class Menu {
     }
 
     /**
+     * Displays the most recent searches retrieved from Redis.
+     * Separates the search type from the original query.
+     */
+    private void showSearchHistory() {
+        List<String> history = searchHistoryService.getHistory();
+
+        IO.println("\n=== SEARCH HISTORY ===");
+
+        if (history.isEmpty()) {
+            IO.println("No search history found.");
+            return;
+        }
+
+        for (int i = 0; i < history.size(); i++) {
+            String[] entry = history.get(i).split(":", 2);
+
+            IO.println((i + 1) + ". [" + entry[0] + "] " + entry[1]);
+        }
+        String choice = IO.readln("Select a search or 0 to return: ");
+
+        try {
+            int index = Integer.parseInt(choice);
+
+            if (index == 0) {
+                return;
+            }
+
+            if (index < 1 || index > history.size()) {
+                IO.println("Invalid selection.");
+                return;
+            }
+
+            String[] entry = history.get(index - 1).split(":", 2);
+            executeSearch(entry[0], entry[1]);
+
+        } catch (NumberFormatException e) {
+            IO.println("Invalid selection.");
+        }
+    }
+
+    /**
      * Displays persistent search statistics retrieved from Redis.
      */
     private void showStatistics() {
@@ -188,6 +231,29 @@ public class Menu {
         IO.println("Cache misses: " + statisticsService.getMisses());
         IO.println(String.format("Cache hit rate: %.2f%%",
                 statisticsService.getHitRate()));
+    }
+
+    /**
+     * Executes a search based on its type and query.
+     *
+     * @param searchType the type of search to execute
+     * @param query the search query
+     */
+    private void executeSearch(String searchType, String query) {
+        List<SearchResult> results;
+
+        switch (searchType) {
+            case "fulltext" ->
+                    results = fullTextSearchService.fullTextSearch(query);
+            case "vector" ->
+                    results = vectorSearchService.vectorSearch(query);
+            default -> {
+                IO.println("Invalid search type.");
+                return;
+            }
+        }
+
+        showSearchResults(results);
     }
 
     /**
