@@ -72,15 +72,12 @@ public class FileImportService {
             );
         }
 
-        // Check that the file format is supported.
         String fileName = path.getFileName().toString();
-        String lowerName = fileName.toLowerCase(Locale.ROOT);
 
-        if (!lowerName.endsWith(".txt")
-                && !lowerName.endsWith(".md")) {
-
+        // Check that the file format is supported.
+        if (!isSupportedFile(path)) {
             throw new IllegalArgumentException(
-                    "Unsupported file type: " + fileName
+                    "Unsupported file type: " + path.getFileName()
             );
         }
 
@@ -162,9 +159,9 @@ public class FileImportService {
      */
     private boolean isSupportedFile(Path path) {
 
-        String fileName =
-                path.getFileName().toString()
-                        .toLowerCase();
+        String fileName = path.getFileName()
+                .toString()
+                .toLowerCase(Locale.ROOT);
 
         return fileName.endsWith(".txt")
                 || fileName.endsWith(".md");
@@ -203,12 +200,8 @@ public class FileImportService {
                     continue;
                 }
 
-                String fileName = path.getFileName()
-                        .toString()
-                        .toLowerCase(Locale.ROOT);
-
-                if (!fileName.endsWith(".txt")
-                        && !fileName.endsWith(".md")) {
+                //Check if the file is supported
+                if (!isSupportedFile(path)) {
                     skipped++;
                     continue;
                 }
