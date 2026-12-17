@@ -3,6 +3,7 @@ package org.stickman;
 import org.stickman.cli.Menu;
 import org.stickman.config.RedisConnection;
 import org.stickman.service.StatisticsService;
+import org.stickman.service.SearchHistoryService;
 
 /**
  * Entry point of the application.
@@ -20,7 +21,10 @@ public class Main {
             StatisticsService statisticsService =
                     new StatisticsService(redis.getClient());
 
-            Menu menu = new Menu(statisticsService);
+            SearchHistoryService searchHistoryService =
+                    new SearchHistoryService(redis.getClient());
+
+            Menu menu = new Menu(statisticsService, searchHistoryService);
             menu.run();
         } finally {
             redis.close();
