@@ -3,6 +3,7 @@ package org.stickman.service;
 import org.stickman.documents.DocumentModel;
 import org.stickman.documents.DocumentRepository;
 import org.stickman.model.ImportResult;
+import org.stickman.util.HashUtil;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,67 +24,135 @@ public class FileImportService {
 
     private final DocumentRepository repository;
 
+    private enum ImportStatus {
+        IMPORTED,
+        UPDATED,
+        SKIPPED
+    }
+
+    private record FileImportOutcome(
+            String documentId,
+            ImportStatus status
+    ) {
+    }
+
     public FileImportService(DocumentRepository repository) {
 
         this.repository = repository;
     }
 
     /**
-     * Imports a text or Markdown file into MongoDB.
+     * Imports a supported text file into MongoDB.
      * @param path path to the file
-     * @return ID of the imported document
+     * @return ID of the imported or existing document
      * @throws IOException if the file cannot be read
      * @throws IllegalArgumentException if the file is invalid
      */
     public String importFile(Path path) throws IOException {
 
-        //Checks if file path exists
-        if (!Files.exists(path)) {
+        FileImportOutcome outcome = importFileInternal(path);
+
+        return outcome.documentId();
+    }
+
+    /**
+     * Imports a file and determines whether it is new,
+     * updated or unchanged.
+     * @param path path to the file
+     * @return document ID and import status
+     * @throws IOException if the file cannot be read
+     * @throws IllegalArgumentException if the file is invalid
+     */
+    private FileImportOutcome importFileInternal(Path path) throws IOException {
+
+        // Check that the path points to a valid file.
+        if (path == null || !Files.isRegularFile(path)) {
             throw new IllegalArgumentException(
-                    "File does not exist: " + path
+                    "Invalid file: " + path
             );
         }
 
-        //Checks if file type is supported
-        if (!isSupportedFile(path)) {
+        // Check that the file format is supported.
+        String fileName = path.getFileName().toString();
+        String lowerName = fileName.toLowerCase(Locale.ROOT);
+
+        if (!lowerName.endsWith(".txt")
+                && !lowerName.endsWith(".md")) {
+
             throw new IllegalArgumentException(
-                    "File type not supported: " + path
+                    "Unsupported file type: " + fileName
             );
         }
 
-        String fileName =
-                path.getFileName().toString();
+        // Read the file content.
+        String content = Files.readString(path);
 
-        String content =
-                Files.readString(path);
-
-        //Checks if file is empty
         if (content.isBlank()) {
             throw new IllegalArgumentException(
-                    "File is empty"
+                    "File is empty: " + fileName
             );
         }
 
-        Instant lastModified =
-                Files.getLastModifiedTime(path)
-                        .toInstant();
+        // Extract file metadata.
+        String filePath = path.toAbsolutePath()
+                .normalize()
+                .toString();
 
-        DocumentModel document =
-                new DocumentModel();
+        Instant lastModified = Files.getLastModifiedTime(path)
+                .toInstant();
 
-        document.setFileName(fileName);
+        // Calculate SHA-256 hash.
+        String hash = HashUtil.sha256(content);
 
-        document.setFilePath(
-                path.toAbsolutePath().toString());
+        // Check if the file already exists in MongoDB.
+        DocumentModel existing = repository.findByFilePath(filePath);
 
-        document.setContent(content);
+        // CASE 1: The file exists and its content has not changed.
+        if (existing != null && hash.equals(existing.getHash())) {
 
-        document.setHash(null);                     // TODO: Change hash from null, when HashUtil is implemented!
+            return new FileImportOutcome(
+                    existing.getId(),
+                    ImportStatus.SKIPPED
+            );
+        }
 
-        document.setLastModified(
-                lastModified);
+        // CASE 2: The file exists but its content has changed.
+        if (existing != null) {
 
-        return repository.save(document);
+            existing.setFileName(fileName);
+            existing.setContent(content);
+            existing.setHash(hash);
+            existing.setLastModified(lastModified);
+
+            boolean updated = repository.update(existing);
+
+            if (!updated) {
+                throw new IllegalStateException(
+                        "Could not update document: " + filePath
+                );
+            }
+
+            return new FileImportOutcome(
+                    existing.getId(),
+                    ImportStatus.UPDATED
+            );
+        }
+
+        // CASE 3: The file has not been imported before.
+        DocumentModel document = new DocumentModel(
+                fileName,
+                filePath,
+                content,
+                hash,
+                lastModified
+        );
+
+        String documentId = repository.save(document);
+
+        return new FileImportOutcome(
+                documentId,
+                ImportStatus.IMPORTED
+        );
     }
 
     /**
