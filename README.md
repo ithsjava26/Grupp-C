@@ -767,58 +767,87 @@ vector indexing for larger datasets.
 
 ## MongoDB
 
-MongoDB runs locally through Docker Compose.
+MongoDB runs locally through Docker Compose as a single-node replica set,
+enabling transactions across multiple collections.
 
 ### Configuration
 
-- Version: Mongo 8.0
+- Version: MongoDB 8.0
 - Host: localhost
 - Host port: 27017
 - Container port: 27017
-- Persistent Volume: mongodb-data
+- Persistent volume: mongodb-data
+- Replica set: rs0
+- Automatic replica set initialization
 
 ### Starting MongoDB
 
 Docker Desktop must be running. Execute the following command
 from the project's root directory:
 
-```bash
-
+```powershell
 docker compose up -d
 ```
 
-### MongoDB
+The replica set is initialized automatically if required.
+No manual initialization is necessary.
 
-Connection string:
+### Connection String
 
 ```text
-mongodb://localhost:27017
+mongodb://localhost:27017/?replicaSet=rs0&directConnection=true
 ```
 
 ### Verifying the Connection
 
-```bash
-docker exec -it mongodb mongosh
+```powershell
+docker compose ps
 ```
-If result prompt is - > test>, Then it's successfully connected! 
 
+MongoDB should be marked as healthy.
 
-Database:
+Verify the replica set status:
+
+```powershell
+docker compose exec mongodb mongosh --quiet --eval "rs.status().members[0].stateStr"
+```
+
+Expected response: `PRIMARY`.
+
+### Database
 
 ```text
 nosql_project
 ```
 
-Collections:
+### Collections
 
 ```text
 documents
 chunks
 ```
+
+### Transaction Support
+
+The replica set supports atomic transactions across
+multiple collections.
+
+Transaction support is verified by MongoTransactionTest,
+which covers:
+
+- Successful transaction commit.
+- Transaction rollback.
+- Changes across multiple collections.
+- Isolated test databases with automatic cleanup.
+
 ### Stopping the Containers
 
-```bash
+```powershell
 docker compose down
 ```
+
 Stored data is preserved in the persistent volume even when
 the container is removed.
+
+Avoid using `docker compose down -v` if database contents
+should be preserved.
