@@ -5,6 +5,7 @@ import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Indexes;
+import com.mongodb.client.ClientSession;
 import org.bson.Document;
 import org.stickman.model.Chunk;
 
@@ -51,6 +52,44 @@ public class ChunkRepository {
         try {
             collection.insertMany(documents);
 
+        } catch (MongoException e) {
+            throw new IllegalStateException(
+                    "Failed to save chunks in MongoDB", e
+            );
+        }
+    }
+
+    /**
+     * Saves chunks within an existing MongoDB session.
+     *
+     * @param session active MongoDB session
+     * @param chunks chunks to save
+     */
+    public void saveAll(ClientSession session, List<Chunk> chunks) {
+
+        if (session == null) {
+            throw new IllegalArgumentException(
+                    "Session cannot be null"
+            );
+        }
+
+        Objects.requireNonNull(
+                chunks,
+                "Chunks cannot be null"
+        );
+
+        if (chunks.isEmpty()) {
+            return;
+        }
+
+        List<Document> documents = new ArrayList<>();
+
+        for (Chunk chunk : chunks) {
+            documents.add(toMongoDocument(chunk));
+        }
+
+        try {
+            collection.insertMany(session, documents);
         } catch (MongoException e) {
             throw new IllegalStateException(
                     "Failed to save chunks in MongoDB", e
@@ -154,9 +193,7 @@ public class ChunkRepository {
      * @throws IllegalArgumentException if the input is invalid
      * @throws IllegalStateException if MongoDB operations fail
      */
-    public void replaceByDocumentId(
-            String documentId,
-            List<Chunk> newChunks) {
+    public void replaceByDocumentId(String documentId, List<Chunk> newChunks) {
 
         if (documentId == null || documentId.isBlank()) {
             throw new IllegalArgumentException(

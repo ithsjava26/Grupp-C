@@ -520,4 +520,19 @@ class ChunkRepositoryTest {
         }
     }
 
+    @Test
+    void shouldRejectNullSessionWhenSavingChunks() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            ChunkRepository repository =
+                    new ChunkRepository(connection.getDatabase());
+
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> repository.saveAll(null, List.of())
+            );
+        }
+    }
+
 }
