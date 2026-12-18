@@ -187,12 +187,15 @@ public class ChunkRepository {
 
     /**
      * Replaces all chunks belonging to a specific document.
+     * @Deprecated Since MongoDB operations are not thread-safe, this method should not be used.
+     * Instead, use replaceByDocumentId(ClientSession session, String documentId, List<Chunk> newChunks).
      *
      * @param documentId ID of the original document
      * @param newChunks replacement chunks
      * @throws IllegalArgumentException if the input is invalid
      * @throws IllegalStateException if MongoDB operations fail
      */
+    @Deprecated(since="Implementation of ClientSession")
     public void replaceByDocumentId(String documentId, List<Chunk> newChunks) {
 
         if (documentId == null || documentId.isBlank()) {
