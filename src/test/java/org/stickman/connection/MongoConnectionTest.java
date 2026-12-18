@@ -7,7 +7,9 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import java.util.UUID;
 
-
+/**
+ * Tests the MongoDB connection and database access.
+ */
 class MongoConnectionTest {
 
     private static final String COLLECTION_NAME = "test_documents";
