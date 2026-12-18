@@ -3,10 +3,10 @@ package org.stickman.cli;
 import org.stickman.model.ImportResult;
 import org.stickman.model.SearchResponse;
 import org.stickman.model.SearchResult;
-import org.stickman.service.MockImportService;
-import org.stickman.service.SearchCoordinator;
-import org.stickman.service.SearchHistoryService;
-import org.stickman.service.StatisticsService;
+import org.stickman.mock.MockImportService;
+import org.stickman.search.SearchCoordinator;
+import org.stickman.tracking.SearchHistoryService;
+import org.stickman.tracking.StatisticsService;
 import redis.clients.jedis.exceptions.JedisException;
 
 import java.nio.file.InvalidPathException;
@@ -288,14 +288,14 @@ public class Menu {
      * and prompts the user to select an action.
      */
     public void showMenu() {
-        System.out.println("\n=== STICKMAN ===");
-        System.out.println("1. Import file");
-        System.out.println("2. Import directory");
-        System.out.println("3. Full-text search");
-        System.out.println("4. Vector search");
-        System.out.println("5. Search history");
-        System.out.println("6. Statistics");
-        System.out.println("0. Exit");
-        System.out.print("Select an option: ");
+        IO.println("\n=== STICKMAN ===");
+        IO.println("1. Import file");
+        IO.println("2. Import directory");
+        IO.println("3. Full-text search");
+        IO.println("4. Vector search");
+        IO.println("5. Search history");
+        IO.println("6. Statistics");
+        IO.println("0. Exit");
+        IO.print("Select an option: ");
     }
 }

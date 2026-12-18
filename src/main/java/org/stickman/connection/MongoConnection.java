@@ -1,4 +1,4 @@
-package org.stickman.mongos;
+package org.stickman.connection;
 
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;

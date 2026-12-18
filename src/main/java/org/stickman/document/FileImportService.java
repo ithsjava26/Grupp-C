@@ -1,7 +1,5 @@
-package org.stickman.service;
+package org.stickman.document;
 
-import org.stickman.documents.DocumentModel;
-import org.stickman.documents.DocumentRepository;
 import org.stickman.model.ImportResult;
 import org.stickman.util.HashUtil;
 

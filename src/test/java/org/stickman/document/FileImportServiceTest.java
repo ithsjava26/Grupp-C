@@ -1,14 +1,12 @@
-package org.stickman.service;
+package org.stickman.document;
 
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.bson.Document;
-import org.stickman.documents.DocumentModel;
-import org.stickman.documents.DocumentRepository;
 import org.stickman.model.ImportResult;
-import org.stickman.mongos.MongoConnection;
+import org.stickman.connection.MongoConnection;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

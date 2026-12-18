@@ -1,4 +1,4 @@
-package org.stickman.service;
+package org.stickman.cache;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;

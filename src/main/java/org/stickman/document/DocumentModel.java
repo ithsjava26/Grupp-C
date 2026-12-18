@@ -1,4 +1,4 @@
-package org.stickman.documents;
+package org.stickman.document;
 
 import java.time.Instant;
 

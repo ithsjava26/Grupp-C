@@ -1,4 +1,4 @@
-package org.stickman.service;
+package org.stickman.tracking;
 
 import redis.clients.jedis.RedisClient;
 import java.util.List;
@@ -30,7 +30,7 @@ public class SearchHistoryService {
      * @param client the Redis client used for history operations
      * @param historyKey the Redis key used to store search history
      */
-    SearchHistoryService(RedisClient client, String historyKey) {
+    public SearchHistoryService(RedisClient client, String historyKey) {
         this.client = client;
         this.historyKey = historyKey;
     }

@@ -1,9 +1,9 @@
-package org.stickman.service;
+package org.stickman.tracking;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.stickman.config.RedisConnection;
+import org.stickman.connection.RedisConnection;
 
 import java.util.List;
 

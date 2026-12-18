@@ -1,7 +1,12 @@
-package org.stickman.service;
+package org.stickman.search;
 
 import org.stickman.model.SearchResponse;
 import org.stickman.model.SearchResult;
+import org.stickman.cache.CacheService;
+import org.stickman.mock.MockFullTextSearchService;
+import org.stickman.mock.MockVectorSearchService;
+import org.stickman.tracking.StatisticsService;
+import org.stickman.tracking.SearchHistoryService;
 import redis.clients.jedis.exceptions.JedisException;
 
 import java.util.List;
