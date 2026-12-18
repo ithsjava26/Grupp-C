@@ -1,13 +1,11 @@
-package org.stickman.service;
+package org.stickman.document;
 
 import com.mongodb.client.ClientSession;
 import org.bson.types.ObjectId;
 import org.stickman.chunking.ChunkRepository;
-import org.stickman.documents.DocumentModel;
-import org.stickman.documents.DocumentRepository;
 import org.stickman.embedding.ChunkEmbeddingService;
 import org.stickman.model.Chunk;
-import org.stickman.mongos.MongoConnection;
+import org.stickman.connection.MongoConnection;
 
 import java.util.List;
 import java.util.Objects;

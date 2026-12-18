@@ -1,4 +1,4 @@
-package org.stickman.service;
+package org.stickman.document;
 
 import org.junit.jupiter.api.Test;
 

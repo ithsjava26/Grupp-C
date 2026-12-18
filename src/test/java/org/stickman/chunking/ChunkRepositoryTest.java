@@ -5,7 +5,7 @@ import com.mongodb.client.model.Filters;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.stickman.model.Chunk;
-import org.stickman.mongos.MongoConnection;
+import org.stickman.connection.MongoConnection;
 
 import java.util.List;
 import java.util.UUID;
