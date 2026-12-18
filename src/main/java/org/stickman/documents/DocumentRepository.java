@@ -94,6 +94,54 @@ public class DocumentRepository {
     }
 
     /**
+     * Saves a document with a predefined ID
+     * within an existing MongoDB session.
+     *
+     * @param session active MongoDB session
+     * @param documentModel document to save
+     * @param documentId predefined MongoDB ObjectId
+     * @return ID of the saved document
+     */
+    public String save(ClientSession session, DocumentModel documentModel, ObjectId documentId) {
+
+        if (session == null) {
+            throw new IllegalArgumentException(
+                    "Session cannot be null"
+            );
+        }
+
+        if (documentModel == null) {
+            throw new IllegalArgumentException(
+                    "Document cannot be null"
+            );
+        }
+
+        if (documentId == null) {
+            throw new IllegalArgumentException(
+                    "Document ID cannot be null"
+            );
+        }
+
+        Document document = new Document()
+                .append("_id", documentId)
+                .append("fileName", documentModel.getFileName())
+                .append("filePath", documentModel.getFilePath())
+                .append("content", documentModel.getContent())
+                .append("hash", documentModel.getHash());
+
+        if (documentModel.getLastModified() != null) {
+            document.append(
+                    "lastModified",
+                    Date.from(documentModel.getLastModified())
+            );
+        }
+
+        collection.insertOne(session, document);
+
+        return documentId.toHexString();
+    }
+
+    /**
      *  Method to find a document model by its id. If the document is not found -> document = null.
      *  Otherwise, return the document model with all necessary mapped fields from mapDocument().
      */
