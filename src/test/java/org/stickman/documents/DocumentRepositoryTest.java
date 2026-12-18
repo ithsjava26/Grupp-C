@@ -418,4 +418,21 @@ class DocumentRepositoryTest {
         }
     }
 
+    @Test
+    void shouldRejectNullSessionWhenUpdatingDocument() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(connection.getDatabase());
+
+            DocumentModel document = new DocumentModel();
+
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> repository.update(null, document)
+            );
+        }
+    }
+
 }

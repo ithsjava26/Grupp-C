@@ -1,5 +1,6 @@
 package org.stickman.documents;
 
+import com.mongodb.client.ClientSession;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
@@ -12,7 +13,6 @@ import java.util.Date;
  * Repository for managing documents in the MongoDB database.
  * All MongoDB operations are performed through this class.
  */
-
 public class DocumentRepository {
 
     private final MongoCollection<Document> collection;
@@ -141,6 +141,54 @@ public class DocumentRepository {
                                 updates
                         )
                 );
+
+        return result.getMatchedCount() > 0;
+    }
+
+    /**
+     * Updates a document within an existing MongoDB session.
+     *
+     * @param session active MongoDB session
+     * @param documentModel document to update
+     * @return true if the document was found, otherwise false
+     */
+    public boolean update(ClientSession session, DocumentModel documentModel) {
+
+        if (session == null) {
+            throw new IllegalArgumentException(
+                    "Session cannot be null"
+            );
+        }
+
+        if (documentModel == null ||
+                documentModel.getId() == null ||
+                documentModel.getId().isBlank()) {
+            throw new IllegalArgumentException(
+                    "Document and document ID must be valid"
+            );
+        }
+
+        Document updates = new Document()
+                .append("fileName", documentModel.getFileName())
+                .append("filePath", documentModel.getFilePath())
+                .append("content", documentModel.getContent())
+                .append("hash", documentModel.getHash());
+
+        if (documentModel.getLastModified() != null) {
+            updates.append(
+                    "lastModified",
+                    Date.from(documentModel.getLastModified())
+            );
+        }
+
+        UpdateResult result = collection.updateOne(
+                session,
+                Filters.eq(
+                        "_id",
+                        new ObjectId(documentModel.getId())
+                ),
+                new Document("$set", updates)
+        );
 
         return result.getMatchedCount() > 0;
     }
