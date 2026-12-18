@@ -1,9 +1,9 @@
-package org.stickman.service;
+package org.stickman.cache;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.stickman.config.RedisConnection;
+import org.stickman.connection.RedisConnection;
 import org.stickman.model.SearchResult;
 
 import java.util.List;

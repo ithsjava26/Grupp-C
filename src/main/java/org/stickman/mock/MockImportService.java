@@ -1,4 +1,4 @@
-package org.stickman.service;
+package org.stickman.mock;
 
 import org.stickman.model.ImportResult;
 import java.nio.file.Path;

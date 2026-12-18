@@ -1,4 +1,4 @@
-package org.stickman.service;
+package org.stickman.tracking;
 
 import redis.clients.jedis.RedisClient;
 
@@ -30,7 +30,7 @@ public class StatisticsService {
      * @param client the Redis client used for statistics operations
      * @param prefix the prefix used for Redis keys
      */
-    StatisticsService(RedisClient client, String prefix) {
+    public StatisticsService(RedisClient client, String prefix) {
         this.client = client;
         this.totalKey = prefix + "total";
         this.hitsKey = prefix + "hits";

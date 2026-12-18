@@ -1,13 +1,13 @@
 package org.stickman;
 
 import org.stickman.cli.Menu;
-import org.stickman.config.RedisConnection;
-import org.stickman.service.CacheService;
-import org.stickman.service.StatisticsService;
-import org.stickman.service.SearchHistoryService;
-import org.stickman.service.MockFullTextSearchService;
-import org.stickman.service.MockVectorSearchService;
-import org.stickman.service.SearchCoordinator;
+import org.stickman.connection.RedisConnection;
+import org.stickman.cache.CacheService;
+import org.stickman.tracking.StatisticsService;
+import org.stickman.tracking.SearchHistoryService;
+import org.stickman.mock.MockFullTextSearchService;
+import org.stickman.mock.MockVectorSearchService;
+import org.stickman.search.SearchCoordinator;
 
 /**
  * Entry point of the application.

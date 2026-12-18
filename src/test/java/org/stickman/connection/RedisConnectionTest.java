@@ -1,4 +1,4 @@
-package org.stickman.config;
+package org.stickman.connection;
 
 import org.junit.jupiter.api.Test;
 
