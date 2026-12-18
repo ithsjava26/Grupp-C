@@ -248,4 +248,73 @@ public class ChunkRepository {
         }
     }
 
+    /**
+     * Replaces document chunks within an existing MongoDB session.
+     *
+     * @param session active MongoDB session
+     * @param documentId ID of the original document
+     * @param newChunks replacement chunks
+     */
+    public void replaceByDocumentId(ClientSession session, String documentId, List<Chunk> newChunks) {
+
+        if (session == null) {
+            throw new IllegalArgumentException(
+                    "Session cannot be null"
+            );
+        }
+
+        if (documentId == null || documentId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Document ID cannot be empty"
+            );
+        }
+
+        Objects.requireNonNull(
+                newChunks,
+                "New chunks cannot be null"
+        );
+
+        // Validate all chunks before modifying MongoDB.
+        for (Chunk chunk : newChunks) {
+
+            if (chunk == null) {
+                throw new IllegalArgumentException(
+                        "Chunk cannot be null"
+                );
+            }
+
+            if (!documentId.equals(chunk.documentId())) {
+                throw new IllegalArgumentException(
+                        "Chunk belongs to another document"
+                );
+            }
+        }
+
+        // Convert chunks before modifying the database.
+        List<Document> documents = new ArrayList<>();
+
+        for (Chunk chunk : newChunks) {
+            documents.add(toMongoDocument(chunk));
+        }
+
+        try {
+            // Remove existing chunks within the session.
+            collection.deleteMany(
+                    session,
+                    Filters.eq("documentId", documentId)
+            );
+
+            // Insert replacement chunks within the same session.
+            if (!documents.isEmpty()) {
+                collection.insertMany(session, documents);
+            }
+
+        } catch (MongoException e) {
+            throw new IllegalStateException(
+                    "Failed to replace chunks for document: "
+                            + documentId, e
+            );
+        }
+    }
+
 }

@@ -535,4 +535,23 @@ class ChunkRepositoryTest {
         }
     }
 
+    @Test
+    void shouldRejectNullSessionWhenReplacingChunks() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            ChunkRepository repository =
+                    new ChunkRepository(connection.getDatabase());
+
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> repository.replaceByDocumentId(
+                            null,
+                            UUID.randomUUID().toString(),
+                            List.of()
+                    )
+            );
+        }
+    }
+
 }
