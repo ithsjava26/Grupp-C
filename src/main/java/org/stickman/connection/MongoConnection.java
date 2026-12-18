@@ -6,8 +6,9 @@ import com.mongodb.client.MongoDatabase;
 
 public class MongoConnection implements AutoCloseable {
 
+    // Connects directly to the local Docker replica set.
     private static final String CONNECTION_STRING =
-            "mongodb://localhost:27017";
+            "mongodb://localhost:27017/?replicaSet=rs0&directConnection=true";
 
     private static final String DATABASE_NAME =
             "nosql_project";
