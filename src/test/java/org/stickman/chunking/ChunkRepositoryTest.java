@@ -271,4 +271,253 @@ class ChunkRepositoryTest {
             );
         }
     }
+
+    @Test
+    void shouldReplaceExistingChunks() {
+
+        String documentId = UUID.randomUUID().toString();
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            ChunkRepository repository =
+                    new ChunkRepository(connection.getDatabase());
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase().getCollection("chunks");
+
+            List<Chunk> oldChunks = List.of(
+                    new Chunk(
+                            documentId,
+                            "guide.txt",
+                            0,
+                            "Old content A",
+                            List.of(0.1, 0.2),
+                            "embeddinggemma"
+                    ),
+                    new Chunk(
+                            documentId,
+                            "guide.txt",
+                            1,
+                            "Old content B",
+                            List.of(0.3, 0.4),
+                            "embeddinggemma"
+                    )
+            );
+
+            List<Chunk> newChunks = List.of(
+                    new Chunk(
+                            documentId,
+                            "guide.txt",
+                            0,
+                            "Updated content",
+                            List.of(0.5, 0.6),
+                            "embeddinggemma"
+                    )
+            );
+
+            try {
+                repository.saveAll(oldChunks);
+
+                repository.replaceByDocumentId(
+                        documentId,
+                        newChunks
+                );
+
+                List<Chunk> found =
+                        repository.findByDocumentId(documentId);
+
+                assertEquals(1, found.size());
+
+                assertEquals(
+                        "Updated content",
+                        found.getFirst().text()
+                );
+
+                assertEquals(
+                        List.of(0.5, 0.6),
+                        found.getFirst().embedding()
+                );
+
+            } finally {
+                collection.deleteMany(
+                        Filters.eq("documentId", documentId)
+                );
+            }
+        }
+    }
+
+    @Test
+    void shouldNotReplaceChunksFromOtherDocuments() {
+
+        String firstId = UUID.randomUUID().toString();
+        String secondId = UUID.randomUUID().toString();
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            ChunkRepository repository =
+                    new ChunkRepository(connection.getDatabase());
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase().getCollection("chunks");
+
+            try {
+                repository.saveAll(List.of(
+                        new Chunk(
+                                firstId,
+                                "first.txt",
+                                0,
+                                "First document",
+                                List.of(0.1, 0.2),
+                                "embeddinggemma"
+                        ),
+                        new Chunk(
+                                secondId,
+                                "second.txt",
+                                0,
+                                "Second document",
+                                List.of(0.3, 0.4),
+                                "embeddinggemma"
+                        )
+                ));
+
+                repository.replaceByDocumentId(
+                        firstId,
+                        List.of(
+                                new Chunk(
+                                        firstId,
+                                        "first.txt",
+                                        0,
+                                        "Updated first document",
+                                        List.of(0.5, 0.6),
+                                        "embeddinggemma"
+                                )
+                        )
+                );
+
+                List<Chunk> secondDocument =
+                        repository.findByDocumentId(secondId);
+
+                assertEquals(1, secondDocument.size());
+
+                assertEquals(
+                        "Second document",
+                        secondDocument.getFirst().text()
+                );
+
+            } finally {
+                collection.deleteMany(
+                        Filters.in(
+                                "documentId",
+                                List.of(firstId, secondId)
+                        )
+                );
+            }
+        }
+    }
+
+    @Test
+    void shouldRemoveChunksWhenReplacementListIsEmpty() {
+
+        String documentId = UUID.randomUUID().toString();
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            ChunkRepository repository =
+                    new ChunkRepository(connection.getDatabase());
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase().getCollection("chunks");
+
+            try {
+                repository.saveAll(List.of(
+                        new Chunk(
+                                documentId,
+                                "guide.txt",
+                                0,
+                                "Existing chunk",
+                                List.of(0.1, 0.2),
+                                "embeddinggemma"
+                        )
+                ));
+
+                repository.replaceByDocumentId(
+                        documentId,
+                        List.of()
+                );
+
+                assertTrue(
+                        repository.findByDocumentId(documentId).isEmpty()
+                );
+
+            } finally {
+                collection.deleteMany(
+                        Filters.eq("documentId", documentId)
+                );
+            }
+        }
+    }
+
+    @Test
+    void shouldRejectChunksWithWrongDocumentId() {
+
+        String documentId = UUID.randomUUID().toString();
+        String wrongId = UUID.randomUUID().toString();
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            ChunkRepository repository =
+                    new ChunkRepository(connection.getDatabase());
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase().getCollection("chunks");
+
+            try {
+                repository.saveAll(List.of(
+                        new Chunk(
+                                documentId,
+                                "test.txt",
+                                0,
+                                "Original chunk",
+                                List.of(0.1, 0.2),
+                                "embeddinggemma"
+                        )
+                ));
+
+                List<Chunk> invalidChunks = List.of(
+                        new Chunk(
+                                wrongId,
+                                "test.txt",
+                                0,
+                                "Invalid replacement",
+                                List.of(0.3, 0.4),
+                                "embeddinggemma"
+                        )
+                );
+
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> repository.replaceByDocumentId(
+                                documentId,
+                                invalidChunks
+                        )
+                );
+
+                List<Chunk> found =
+                        repository.findByDocumentId(documentId);
+
+                assertEquals(1, found.size());
+
+                assertEquals(
+                        "Original chunk",
+                        found.getFirst().text()
+                );
+
+            } finally {
+                collection.deleteMany(
+                        Filters.eq("documentId", documentId)
+                );
+            }
+        }
+    }
+
 }

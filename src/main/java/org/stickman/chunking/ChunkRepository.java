@@ -145,4 +145,70 @@ public class ChunkRepository {
                 document.getString("embeddingModel")
         );
     }
+
+    /**
+     * Replaces all chunks belonging to a specific document.
+     *
+     * @param documentId ID of the original document
+     * @param newChunks replacement chunks
+     * @throws IllegalArgumentException if the input is invalid
+     * @throws IllegalStateException if MongoDB operations fail
+     */
+    public void replaceByDocumentId(
+            String documentId,
+            List<Chunk> newChunks) {
+
+        if (documentId == null || documentId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Document ID cannot be empty"
+            );
+        }
+
+        Objects.requireNonNull(
+                newChunks,
+                "New chunks cannot be null"
+        );
+
+        // Validate all chunks before modifying MongoDB.
+        for (Chunk chunk : newChunks) {
+
+            if (chunk == null) {
+                throw new IllegalArgumentException(
+                        "Chunk cannot be null"
+                );
+            }
+
+            if (!documentId.equals(chunk.documentId())) {
+                throw new IllegalArgumentException(
+                        "Chunk belongs to another document"
+                );
+            }
+        }
+
+        // Convert chunks before modifying the database.
+        List<Document> documents = new ArrayList<>();
+
+        for (Chunk chunk : newChunks) {
+            documents.add(toMongoDocument(chunk));
+        }
+
+        try {
+            // Remove existing chunks for this document.
+            collection.deleteMany(
+                    Filters.eq("documentId", documentId)
+            );
+
+            // Insert replacement chunks.
+            if (!documents.isEmpty()) {
+                collection.insertMany(documents);
+            }
+
+        } catch (MongoException e) {
+            throw new IllegalStateException(
+                    "Failed to replace chunks for document: "
+                            + documentId, e
+            );
+        }
+    }
+
 }
