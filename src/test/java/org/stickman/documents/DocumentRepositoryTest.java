@@ -435,4 +435,21 @@ class DocumentRepositoryTest {
         }
     }
 
+    @Test
+    void shouldRejectNullSessionWhenSavingDocument() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(connection.getDatabase());
+
+            DocumentModel document = new DocumentModel();
+
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> repository.save(null, document)
+            );
+        }
+    }
+
 }
