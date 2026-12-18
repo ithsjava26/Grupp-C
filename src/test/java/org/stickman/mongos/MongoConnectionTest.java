@@ -1,9 +1,10 @@
 package org.stickman.mongos;
 
 import com.mongodb.client.MongoCollection;
-import com.mongodb.client.MongoDatabase;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
+import org.stickman.connection.MongoConnection;
+
 import static org.junit.jupiter.api.Assertions.*;
 import java.util.UUID;
 

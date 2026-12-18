@@ -1,11 +1,16 @@
-package org.stickman.service;
+package org.stickman.search;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.stickman.config.RedisConnection;
+import org.stickman.cache.CacheService;
+import org.stickman.connection.RedisConnection;
+import org.stickman.mock.MockFullTextSearchService;
+import org.stickman.mock.MockVectorSearchService;
 import org.stickman.model.SearchResponse;
 import org.stickman.model.SearchResult;
+import org.stickman.tracking.SearchHistoryService;
+import org.stickman.tracking.StatisticsService;
 import redis.clients.jedis.exceptions.JedisConnectionException;
 
 import java.util.List;

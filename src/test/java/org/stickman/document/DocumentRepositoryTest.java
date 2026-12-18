@@ -1,9 +1,9 @@
-package org.stickman.documents;
+package org.stickman.document;
 
 import com.mongodb.client.ClientSession;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
-import org.stickman.mongos.MongoConnection;
+import org.stickman.connection.MongoConnection;
 
 import java.time.Instant;
 import java.util.UUID;

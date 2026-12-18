@@ -1,4 +1,4 @@
-package org.stickman.documents;
+package org.stickman.document;
 
 import com.mongodb.client.ClientSession;
 import com.mongodb.client.MongoCollection;
