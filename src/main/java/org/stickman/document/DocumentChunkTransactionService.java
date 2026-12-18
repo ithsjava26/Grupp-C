@@ -96,4 +96,78 @@ public class DocumentChunkTransactionService {
         }
     }
 
+    /**
+     * Atomically updates an existing document and its chunks.
+     *
+     * @param document document containing updated content
+     * @throws IllegalArgumentException if the document ID is invalid
+     * @throws IllegalStateException if the document cannot be updated
+     */
+    public void updateExistingDocument(DocumentModel document) {
+
+        Objects.requireNonNull(
+                document,
+                "Document cannot be null"
+        );
+
+        String documentId = document.getId();
+
+        if (documentId == null ||
+                !ObjectId.isValid(documentId)) {
+            throw new IllegalArgumentException(
+                    "Invalid document ID"
+            );
+        }
+
+        // Generate embeddings before starting the transaction.
+        List<Chunk> chunks =
+                chunkEmbeddingService.generateChunkEmbeddings(
+                        documentId,
+                        document.getFileName(),
+                        document.getContent()
+                );
+
+        try (ClientSession session =
+                     connection.getClient().startSession()) {
+
+            session.startTransaction();
+
+            try {
+                // Update the original document.
+                boolean updated =
+                        documentRepository.update(
+                                session,
+                                document
+                        );
+
+                if (!updated) {
+                    throw new IllegalStateException(
+                            "Document not found: " + documentId
+                    );
+                }
+
+                // Replace chunks within the same transaction.
+                chunkRepository.replaceByDocumentId(
+                        session,
+                        documentId,
+                        chunks
+                );
+
+                session.commitTransaction();
+
+            } catch (RuntimeException e) {
+
+                if (session.hasActiveTransaction()) {
+                    try {
+                        session.abortTransaction();
+                    } catch (RuntimeException abortException) {
+                        e.addSuppressed(abortException);
+                    }
+                }
+
+                throw e;
+            }
+        }
+    }
+
 }
