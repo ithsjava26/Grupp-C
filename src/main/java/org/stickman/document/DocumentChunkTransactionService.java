@@ -119,6 +119,9 @@ public class DocumentChunkTransactionService {
             );
         }
 
+        // Normalize the document ID to lowercase hexadecimal.
+        documentId = new ObjectId(documentId).toHexString();
+
         // Generate embeddings before starting the transaction.
         List<Chunk> chunks =
                 chunkEmbeddingService.generateChunkEmbeddings(
