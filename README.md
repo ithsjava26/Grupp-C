@@ -814,6 +814,13 @@ docker compose exec mongodb mongosh --quiet --eval "rs.status().members[0].state
 
 Expected response: `PRIMARY`.
 
+Or use:
+
+```powershell
+docker exec mongodb mongosh --quiet --eval "rs.status().myState"
+```
+Expected response: `1`.
+
 ### Database
 
 ```text
