@@ -10,6 +10,8 @@ import org.stickman.embedding.ChunkEmbeddingService;
 import org.stickman.embedding.EmbeddingService;
 import org.stickman.model.Chunk;
 import org.stickman.model.ImportResult;
+import org.bson.Document;
+import org.stickman.util.HashUtil;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -680,6 +682,136 @@ class FileImportServiceIT {
                 );
 
                 assertTrue(result.chunksCreated() > 0);
+
+            } finally {
+                database.drop();
+            }
+        }
+    }
+
+    /**
+     * Verifies that a failed import preserves the original
+     * document and chunks without reporting created chunks.
+     */
+    @Test
+    void shouldReportFailedImportAndPreserveExistingChunks(@TempDir Path tempDir) throws IOException {
+
+        Path file = tempDir.resolve("rollback-test.txt");
+
+        String originalContent =
+                "Original MongoDB document content.";
+
+        String updatedContent =
+                "Updated Redis caching document content.";
+
+        Files.writeString(file, originalContent);
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            MongoDatabase database =
+                    createTestDatabase(connection);
+
+            try {
+                FileImportService service =
+                        createFileImportService(connection, database);
+
+                DocumentRepository documentRepository =
+                        new DocumentRepository(database);
+
+                ChunkRepository chunkRepository =
+                        new ChunkRepository(database);
+
+                // Import the original document.
+                ImportResult first = service.importPath(file);
+
+                assertEquals(1, first.imported());
+                assertEquals(0, first.failed());
+
+                String filePath =
+                        file.toAbsolutePath().normalize().toString();
+
+                DocumentModel original =
+                        documentRepository.findByFilePath(filePath);
+
+                assertNotNull(original);
+
+                String documentId = original.getId();
+                String originalHash = original.getHash();
+
+                List<Chunk> originalChunks =
+                        chunkRepository.findByDocumentId(documentId);
+
+                assertFalse(originalChunks.isEmpty());
+
+                // Reject replacement chunks with different text.
+                database.runCommand(
+                        new Document("collMod", "chunks")
+                                .append(
+                                        "validator",
+                                        new Document(
+                                                "text",
+                                                new Document(
+                                                        "$eq",
+                                                        originalChunks.getFirst().text()
+                                                )
+                                        )
+                                )
+                                .append("validationLevel", "strict")
+                                .append("validationAction", "error")
+                );
+
+                // Modify the file and attempt a new import.
+                Files.writeString(file, updatedContent);
+
+                ImportResult second = service.importPath(file);
+
+                // Verify that the import reports failure.
+                assertEquals(0, second.imported());
+                assertEquals(0, second.updated());
+                assertEquals(0, second.skipped());
+                assertEquals(1, second.failed());
+                assertEquals(0, second.chunksCreated());
+
+                assertEquals(1, second.errors().size());
+
+                // Verify that MongoDB document validation caused the failure.
+                assertTrue(
+                        second.errors().getFirst()
+                                .contains("Failed to replace chunks for document"),
+                        "Expected a chunk replacement failure"
+                );
+
+                // Verify that the original document was preserved.
+                DocumentModel restored =
+                        documentRepository.findById(documentId);
+
+                assertNotNull(restored);
+
+                assertEquals(
+                        originalContent,
+                        restored.getContent()
+                );
+
+                assertEquals(
+                        originalHash,
+                        restored.getHash()
+                );
+
+                // Verify that the original chunks were preserved.
+                List<Chunk> restoredChunks =
+                        chunkRepository.findByDocumentId(documentId);
+
+                assertEquals(
+                        originalChunks,
+                        restoredChunks
+                );
+
+                assertTrue(
+                        restoredChunks.stream().noneMatch(
+                                chunk -> chunk.text()
+                                        .contains(updatedContent)
+                        )
+                );
 
             } finally {
                 database.drop();

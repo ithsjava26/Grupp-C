@@ -1,7 +1,9 @@
 package org.stickman.document;
 
+import com.mongodb.MongoException;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
+import com.mongodb.MongoBulkWriteException;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
@@ -332,10 +334,30 @@ public class DocumentChunkTransactionServiceIT {
                         HashUtil.sha256(updatedContent)
                 );
 
-                // The chunk insertion should fail.
-                assertThrows(
+                // Capture the exception from the failed transaction.
+                IllegalStateException exception = assertThrows(
                         IllegalStateException.class,
                         () -> service.updateExistingDocument(updatedDocument)
+                );
+
+                // Verify that MongoDB caused the failure.
+                assertInstanceOf(
+                        MongoException.class,
+                        exception.getCause()
+                );
+
+                // Verify that MongoDB rejected the replacement chunks.
+                MongoBulkWriteException mongoException =
+                        assertInstanceOf(
+                                MongoBulkWriteException.class,
+                                exception.getCause()
+                        );
+
+                // Verify the document validation error code.
+                assertTrue(
+                        mongoException.getWriteErrors().stream()
+                                .anyMatch(error -> error.getCode() == 121),
+                        "Expected MongoDB document validation error (code 121)"
                 );
 
                 // Verify that the original document was restored.
