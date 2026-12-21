@@ -539,15 +539,33 @@ or languages.
 
 The vector search process consists of the following steps:
 
-1. Validate the search query and chunk collection.
-2. Generate an embedding for the search query.
-3. Validate stored chunk embeddings.
-4. Calculate cosine similarity between the query and each compatible chunk.
-5. Construct search results with source metadata and similarity scores.
-6. Sort results by descending similarity score.
-7. Return the five highest-ranking results.
+1. Validate the search query before accessing MongoDB.
+2. Retrieve stored chunks through `ChunkRepository`.
+3. Return an empty result list if no chunks exist.
+4. Generate an embedding for the search query.
+5. Validate stored chunk embeddings.
+6. Calculate cosine similarity between the query and each compatible chunk.
+7. Construct search results with source metadata and similarity scores.
+8. Sort results by descending similarity score.
+9. Return up to five highest-ranking results.
 
-The query embedding is generated only once per search.
+The query embedding is generated only once per non-empty search.
+
+### MongoDB Integration
+
+`VectorSearchService` receives an `EmbeddingService` and a
+`ChunkRepository` through constructor injection. The repository
+retrieves embedded chunks from the MongoDB `chunks` collection.
+
+The public search entry point accepts only the search query:
+
+```java
+List<SearchResult> vectorSearch(String query)
+```
+
+Chunks are retrieved for every call, allowing searches to reflect
+newly imported, updated or removed chunks without maintaining a
+separate in-memory copy between searches.
 
 ### Configuration
 
@@ -563,17 +581,18 @@ The query embedding is generated only once per search.
 
 ```java
 EmbeddingService embeddingService = new EmbeddingService();
+ChunkRepository chunkRepository = new ChunkRepository(database);
 
 VectorSearchService vectorSearchService =
-        new VectorSearchService(embeddingService);
+        new VectorSearchService(embeddingService, chunkRepository);
 
 List<SearchResult> results =
-        vectorSearchService.vectorSearch("Breaking out of jail", chunks);
+        vectorSearchService.vectorSearch("Breaking out of jail");
 ```
 
-The current implementation accepts a collection of embedded chunks
-as a method parameter, allowing independent testing before MongoDB
-integration.
+The example assumes `database` is an initialized `MongoDatabase`
+instance. MongoDB and Ollama must be running, and documents must
+be imported and embedded before relevant results can be retrieved.
 
 ### Search Results
 
@@ -605,21 +624,22 @@ To prevent invalid comparisons, the service skips chunks that:
 - Contain invalid numeric values.
 - Have zero-magnitude embedding vectors.
 
-Invalid search queries and null chunk collections result in an
-`IllegalArgumentException`.
+Invalid search queries result in an `IllegalArgumentException`
+before database access. Null constructor dependencies are rejected
+with a `NullPointerException`.
 
-Communication failures during query embedding generation are
-propagated to the caller as an `IllegalStateException`,
-allowing the CLI to handle failures without terminating
-the application.
+Storage failures and communication failures during query embedding
+generation are propagated to the caller as an `IllegalStateException`
+when reported by the repository or embedding service, allowing the
+calling layer to handle failures.
 
 An empty chunk collection returns an empty result list without
 generating an unnecessary query embedding.
 
 ### Semantic Search Evaluation
 
-A temporary interactive demo was used to evaluate the complete
-standalone vector search pipeline using six embedded documents
+Before MongoDB integration, a temporary interactive demo was used
+to evaluate the standalone vector search pipeline using six embedded documents
 covering different subject areas.
 
 The evaluation included synonym recognition, conceptual similarity,
@@ -692,7 +712,7 @@ in these measurements.
 
 ### Fault Simulation
 
-Manual fault simulations were performed to evaluate robustness
+Before MongoDB integration, manual fault simulations were performed to evaluate robustness
 and controlled error handling.
 
 | Scenario | Observed behaviour | Status |
@@ -715,35 +735,58 @@ chunk, producing identical rankings and displayed similarity scores.
 
 The vector search implementation is covered by:
 
-- `VectorSearchServiceTest.java` – 24 unit tests.
+- `VectorSearchServiceTest.java` – 31 unit tests.
 - `VectorSearchServiceIT.java` – 7 integration tests.
 
-Unit tests use a fake embedding service to provide deterministic
-vectors without requiring external services.
+#### Unit Tests
 
-Integration tests use the actual local embedding model and
-the complete chunking, embedding and vector search pipeline.
+Unit tests use a fake embedding service and a chunk supplier to
+provide deterministic vectors and simulate storage independently
+of MongoDB and Ollama.
 
 Test coverage includes:
 
 - Input and dependency validation.
 - Query embedding generation.
-- Similarity ranking.
-- Result limits.
+- Similarity ranking and result limits.
 - Source metadata preservation.
-- Embedding model compatibility.
-- Vector dimension compatibility.
+- Embedding model and vector dimension compatibility.
 - Invalid numeric values and zero-magnitude stored vectors.
-- Exception propagation.
+- Embedding and storage failure propagation.
+- Empty storage without unnecessary embedding generation.
+- Query validation before storage access.
+- Fresh chunk retrieval for every search.
+
+#### Integration Tests
+
+Integration tests use the actual local embedding model and the
+complete chunking, embedding, MongoDB persistence and vector search
+pipeline.
+
+Test coverage includes:
+
+- Retrieval of relevant documents from stored chunks.
 - Semantic and paraphrased queries.
 - Swedish and cross-language retrieval.
+- Descending similarity ranking.
+- Maximum result limits.
+- Finite similarity scores within the expected range.
 
-All 31 vector search tests passed.
+A uniquely named MongoDB test database is created for the test
+suite and removed during teardown, leaving application data untouched.
+
+MongoDB and Ollama must be running with the configured embedding
+model initialized. Run `VectorSearchServiceIT` manually through
+IntelliJ IDEA, as integration tests are excluded from the default
+Maven Surefire test execution.
+
+All 38 vector search tests passed after MongoDB integration.
+Maven clean and test also completed successfully.
 
 ### Design Decisions and Limitations
 
 The current implementation performs an exhaustive comparison
-against all supplied compatible chunk embeddings.
+against all compatible chunk embeddings retrieved from MongoDB.
 
 For N chunks with D-dimensional embeddings, the similarity
 calculation has a time complexity of O(N × D).
@@ -755,11 +798,11 @@ and suitability for the project's expected dataset size.
 
 Current limitations:
 
-- All supplied chunks are evaluated for each uncached search.
+- All stored chunks are loaded into memory and evaluated for each service call.
 - Incompatible stored embeddings are silently skipped.
 - No minimum relevance threshold is applied.
 - Invalid zero-magnitude query embeddings are not handled separately.
-- MongoDB retrieval and Redis caching are pending integration.
+- Redis caching and SearchCoordinator integration are pending.
 
 Future improvements could include configurable result limits,
 relevance filtering, diagnostic logging and more efficient
@@ -846,6 +889,26 @@ which covers:
 - Transaction rollback.
 - Changes across multiple collections.
 - Isolated test databases with automatic cleanup.
+
+### Updating Existing Containers
+
+After pulling changes to `compose.yaml`, run `docker compose up -d`
+from the project root to apply the updated configuration.
+
+If an existing MongoDB container still uses an older configuration,
+recreate it without removing its persistent volume:
+
+```powershell
+docker compose up -d --force-recreate mongodb
+```
+
+Wait until MongoDB is healthy and verify that the replica set reports
+`PRIMARY` before running repository or integration tests.
+
+An outdated container without the required replica set configuration
+can cause `MongoTimeoutException` errors during repository initialization.
+If recreation temporarily fails because port 27017 is occupied, check
+for conflicting containers or processes before retrying.
 
 ### Stopping the Containers
 
