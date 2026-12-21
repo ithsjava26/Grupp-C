@@ -50,8 +50,8 @@ class SearchCoordinatorTest {
                 cacheService,
                 statisticsService,
                 searchHistoryService,
-                new MockFullTextSearchService(),
-                new MockVectorSearchService()
+                new MockFullTextSearchService()::fullTextSearch,
+                new MockVectorSearchService()::vectorSearch
         );
     }
 
@@ -155,8 +155,8 @@ class SearchCoordinatorTest {
                 cacheService,
                 statisticsService,
                 searchHistoryService,
-                emptySearchService,
-                new MockVectorSearchService()
+                emptySearchService::fullTextSearch,
+                new MockVectorSearchService()::vectorSearch
         );
 
         SearchResponse first = emptyCoordinator.search("fulltext", QUERY);
@@ -188,8 +188,8 @@ class SearchCoordinatorTest {
                 cacheService,
                 statisticsService,
                 searchHistoryService,
-                failingSearchService,
-                new MockVectorSearchService()
+                failingSearchService::fullTextSearch,
+                new MockVectorSearchService()::vectorSearch
         );
 
         assertThrows(
@@ -225,8 +225,8 @@ class SearchCoordinatorTest {
                 failingCacheService,
                 statisticsService,
                 searchHistoryService,
-                new MockFullTextSearchService(),
-                new MockVectorSearchService()
+                new MockFullTextSearchService()::fullTextSearch,
+                new MockVectorSearchService()::vectorSearch
         );
 
         SearchResponse response = assertDoesNotThrow(
@@ -264,8 +264,8 @@ class SearchCoordinatorTest {
                 failingCacheService,
                 statisticsService,
                 searchHistoryService,
-                new MockFullTextSearchService(),
-                new MockVectorSearchService()
+                new MockFullTextSearchService()::fullTextSearch,
+                new MockVectorSearchService()::vectorSearch
         );
 
         SearchResponse response = assertDoesNotThrow(
@@ -376,8 +376,8 @@ class SearchCoordinatorTest {
                 cacheService,
                 failingStatisticsService,
                 searchHistoryService,
-                new MockFullTextSearchService(),
-                new MockVectorSearchService()
+                new MockFullTextSearchService()::fullTextSearch,
+                new MockVectorSearchService()::vectorSearch
         );
 
         SearchResponse response = assertDoesNotThrow(
@@ -413,8 +413,8 @@ class SearchCoordinatorTest {
                 cacheService,
                 failingStatisticsService,
                 searchHistoryService,
-                new MockFullTextSearchService(),
-                new MockVectorSearchService()
+                new MockFullTextSearchService()::fullTextSearch,
+                new MockVectorSearchService()::vectorSearch
         );
 
         SearchResponse response = assertDoesNotThrow(
@@ -444,8 +444,8 @@ class SearchCoordinatorTest {
                 cacheService,
                 failingStatisticsService,
                 searchHistoryService,
-                new MockFullTextSearchService(),
-                new MockVectorSearchService()
+                new MockFullTextSearchService()::fullTextSearch,
+                new MockVectorSearchService()::vectorSearch
         );
 
         SearchResponse response = assertDoesNotThrow(
@@ -479,8 +479,8 @@ class SearchCoordinatorTest {
                 cacheService,
                 statisticsService,
                 failingHistoryService,
-                new MockFullTextSearchService(),
-                new MockVectorSearchService()
+                new MockFullTextSearchService()::fullTextSearch,
+                new MockVectorSearchService()::vectorSearch
         );
 
         SearchResponse response = assertDoesNotThrow(
