@@ -3,13 +3,12 @@ package org.stickman.search;
 import org.stickman.model.SearchResponse;
 import org.stickman.model.SearchResult;
 import org.stickman.cache.CacheService;
-import org.stickman.mock.MockFullTextSearchService;
-import org.stickman.mock.MockVectorSearchService;
 import org.stickman.tracking.StatisticsService;
 import org.stickman.tracking.SearchHistoryService;
 import redis.clients.jedis.exceptions.JedisException;
 
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * Coordinates search execution, caching, statistics
@@ -22,25 +21,25 @@ public class SearchCoordinator {
     private final StatisticsService statisticsService;
     private final SearchHistoryService searchHistoryService;
 
-    private final MockFullTextSearchService fullTextSearchService;
-    private final MockVectorSearchService vectorSearchService;
+    private final Function<String, List<SearchResult>> fullTextSearchService;
+    private final Function<String, List<SearchResult>> vectorSearchService;
 
     /**
      * Initializes the coordinator with the required search
-     * and Redis services.
+     * functions and Redis services.
      *
      * @param cacheService the search result cache
      * @param statisticsService the search statistics service
      * @param searchHistoryService the search history service
-     * @param fullTextSearchService the full-text search service
-     * @param vectorSearchService the vector search service
+     * @param fullTextSearchService the function performing full-text searches
+     * @param vectorSearchService the function performing vector searches
      */
     public SearchCoordinator(
             CacheService cacheService,
             StatisticsService statisticsService,
             SearchHistoryService searchHistoryService,
-            MockFullTextSearchService fullTextSearchService,
-            MockVectorSearchService vectorSearchService) {
+            Function<String, List<SearchResult>> fullTextSearchService,
+            Function<String, List<SearchResult>> vectorSearchService) {
 
         this.cacheService = cacheService;
         this.statisticsService = statisticsService;
@@ -113,8 +112,8 @@ public class SearchCoordinator {
         }
 
         List<SearchResult> results = switch (searchType) {
-            case "fulltext" -> fullTextSearchService.fullTextSearch(query);
-            case "vector" -> vectorSearchService.vectorSearch(query);
+            case "fulltext" -> fullTextSearchService.apply(query);
+            case "vector" -> vectorSearchService.apply(query);
             default -> throw new IllegalArgumentException("Invalid search type.");
         };
 

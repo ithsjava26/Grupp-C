@@ -9,15 +9,23 @@ Accepted
 Repeated searches may perform unnecessary database queries
 and embedding generation.
 
-The application also requires search statistics and history.
+The application also requires persistent search statistics
+and recent search history.
 
 ## Decision
 
-Use Redis to cache search results with a TTL and invalidate
-outdated results following successful document changes.
+Use Redis to cache search results with a TTL of 300 seconds.
 
-Use Redis counters and lists for statistics and recent
-search history.
+Separate cache entries by search type and query.
+Cache empty result lists, but do not cache failed searches.
+
+Invalidate outdated search results following successful
+document imports or updates.
+
+Use Redis counters for statistics and a list limited
+to the 20 most recent searches for search history.
+
+Allow searches to continue when Redis operations fail.
 
 MongoDB remains the source of truth.
 
@@ -25,5 +33,10 @@ MongoDB remains the source of truth.
 
 - Repeated searches can avoid redundant processing.
 - Cached results expire automatically.
-- Cache invalidation is required to prevent stale results.
+- Statistics and search history persist independently of the cache.
+- Failed Redis operations may temporarily affect statistics and history.
+- Failed or interrupted cache invalidation may leave outdated search results.
 - Redis introduces an additional service dependency.
+
+Recovery from interrupted cache invalidation will be
+addressed during final import integration.

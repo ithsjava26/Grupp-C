@@ -17,15 +17,28 @@ full-text search, semantic vector search and Redis caching.
 
 ```mermaid
 flowchart TD
-    CLI[CLI] --> Import[Import Service]
+    CLI[CLI] --> ImportCoordinator[Import Coordinator]
     CLI --> Search[Search Coordinator]
+
+    ImportCoordinator --> Import[File Import Service]
+    ImportCoordinator --> Cache[Cache Service]
+
     Import --> Transaction[Document Chunk Transaction Service]
     Transaction --> ChunkEmbedding[Chunk Embedding Service]
     ChunkEmbedding --> Chunking[Chunk Service]
     ChunkEmbedding --> Embedding[Embedding Service]
     Embedding --> Ollama[Ollama]
+
     Transaction --> MongoDB[(MongoDB)]
-    Search --> Redis[(Redis)]
+
+    Search --> Cache
+    Search --> Statistics[Statistics Service]
+    Search --> History[Search History Service]
+
+    Cache --> Redis[(Redis)]
+    Statistics --> Redis
+    History --> Redis
+
     Search --> FullText[Full-Text Search]
     Search --> Vector[Vector Search]
     FullText --> MongoDB
@@ -87,7 +100,8 @@ based on matching words and phrases.
 5. Calculate cosine similarity.
 6. Return up to five results ranked by similarity.
 
-The query embedding is generated once per non-empty search.
+The query embedding is generated once per non-empty search
+when chunks are available.
 
 Both search strategies return the shared SearchResult record.
 Full-text and vector search scores are not directly comparable.
@@ -126,15 +140,23 @@ Full-text and vector search scores are not directly comparable.
 | score | Search relevance score |
 | chunkIndex | Chunk position, null for full-text search |
 
-## Caching and Statistics
+## Caching, Statistics and Search History
 
-Redis is responsible for:
+The SearchCoordinator coordinates search execution,
+cache lookups, statistics and search history.
 
-- Search result caching with TTL.
+Redis stores:
+
+- Search results with a TTL of 300 seconds.
 - Search counters using INCR.
-- Bounded recent search history.
-- Cache invalidation following document changes.
+- The 20 most recent search attempts.
 
+The ImportCoordinator is responsible for cache invalidation
+following successful document changes.
+
+Cache invalidation does not affect statistics or search history.
+
+Searches can continue when Redis operations fail.
 MongoDB remains the source of truth.
 
 ## Error Handling
