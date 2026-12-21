@@ -3,8 +3,10 @@ package org.stickman;
 import org.stickman.cli.Menu;
 import org.stickman.connection.RedisConnection;
 import org.stickman.cache.CacheService;
+import org.stickman.document.ImportCoordinator;
 import org.stickman.tracking.StatisticsService;
 import org.stickman.tracking.SearchHistoryService;
+import org.stickman.mock.MockImportService;
 import org.stickman.mock.MockFullTextSearchService;
 import org.stickman.mock.MockVectorSearchService;
 import org.stickman.search.SearchCoordinator;
@@ -16,7 +18,7 @@ public class Main {
 
     /**
      * Initializes Redis, creates the required services
-     * and starts the CLI menu.
+     * and coordinators, and starts the CLI menu.
      * Ensures that Redis resources are released when
      * the application terminates.
      */
@@ -24,25 +26,45 @@ public class Main {
         RedisConnection redis = new RedisConnection();
 
         try {
-            CacheService cacheService = new CacheService(redis.getClient());
-            StatisticsService statisticsService = new StatisticsService(redis.getClient());
-            SearchHistoryService searchHistoryService = new SearchHistoryService(redis.getClient());
+            CacheService cacheService =
+                    new CacheService(redis.getClient());
 
-            MockFullTextSearchService fullTextSearchService = new MockFullTextSearchService();
-            MockVectorSearchService vectorSearchService = new MockVectorSearchService();
+            StatisticsService statisticsService =
+                    new StatisticsService(redis.getClient());
 
-            SearchCoordinator searchCoordinator = new SearchCoordinator(
-                    cacheService,
-                    statisticsService,
-                    searchHistoryService,
-                    fullTextSearchService,
-                    vectorSearchService
-            );
+            SearchHistoryService searchHistoryService =
+                    new SearchHistoryService(redis.getClient());
+
+            // Temporary services until the actual implementations are integrated.
+            MockImportService importService =
+                    new MockImportService();
+
+            MockFullTextSearchService fullTextSearchService =
+                    new MockFullTextSearchService();
+
+            MockVectorSearchService vectorSearchService =
+                    new MockVectorSearchService();
+
+            ImportCoordinator importCoordinator =
+                    new ImportCoordinator(
+                            importService::importPath,
+                            cacheService
+                    );
+
+            SearchCoordinator searchCoordinator =
+                    new SearchCoordinator(
+                            cacheService,
+                            statisticsService,
+                            searchHistoryService,
+                            fullTextSearchService,
+                            vectorSearchService
+                    );
 
             Menu menu = new Menu(
                     statisticsService,
                     searchHistoryService,
-                    searchCoordinator
+                    searchCoordinator,
+                    importCoordinator
             );
 
             menu.run();
