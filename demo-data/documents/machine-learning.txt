@@ -1,0 +1,21 @@
+Machine learning
+
+Machine learning is concerned with building computational systems whose behaviour is shaped by examples or experience. Instead of explicitly writing a separate rule for every possible input, a developer selects a learning method and supplies information that can be used to adjust a model.
+
+Supervised learning uses examples with answers attached. For instance, a collection of photographs might be labelled with the objects shown in them. A model learns to associate patterns in the images with the labels. During evaluation, it receives new photographs that were not included in its training material.
+
+In unsupervised learning, the examples do not come with a corresponding answer for each item. A program might discover groups of records that share similar characteristics. These groups can help a researcher explore a large collection, although their usefulness depends on whether the selected characteristics represent meaningful relationships.
+
+Reinforcement learning involves an agent taking actions and receiving feedback through rewards. An agent may learn a policy that improves its expected performance through experience. A simulation can provide a setting in which the agent practises repeatedly without the cost of interacting with a physical environment.
+
+Training and testing are different activities. During training, the model's internal parameters are adjusted. During testing, the goal is to estimate how well the resulting model handles unseen examples. If a developer evaluates a model only on examples it has already encountered, the measured performance may be misleading.
+
+Consider a program that recognises handwritten letters. If all training examples were written by the same person, it might become excellent at recognising that particular handwriting while struggling with other styles. Collecting varied examples and reserving some of them for independent evaluation helps reveal this problem.
+
+A related challenge is overfitting. A flexible model may capture accidental patterns in training data instead of information that generalises to new situations. Developers can compare training and validation performance, adjust model complexity and gather additional examples to investigate the issue.
+
+Successful machine learning requires attention to the data, the chosen objective and the environment in which predictions will be used. Accuracy alone is not always enough: a prediction system may also need to be fast, interpretable or resistant to changes in the input distribution.
+
+The field includes many approaches, from comparatively simple mathematical models to neural networks with large numbers of parameters. Selecting an appropriate method depends on the problem. A smaller model may be preferable when the available data is limited, while a more complex approach may be useful for recognising relationships in images or language.
+
+Background source: Wikipedia, Machine learning, https://en.wikipedia.org/wiki/Machine_learning. Original demo text with illustrative examples.
