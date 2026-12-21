@@ -48,6 +48,7 @@ class FileImportServiceTest {
 
         return new FileImportService(
                 documentRepository,
+                chunkRepository,
                 transactionService
         );
     }

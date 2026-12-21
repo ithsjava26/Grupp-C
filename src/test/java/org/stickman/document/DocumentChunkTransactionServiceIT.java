@@ -77,6 +77,12 @@ public class DocumentChunkTransactionServiceIT {
 
                 assertNotNull(savedDocument);
 
+                // Verify that chunk metadata matches the document content.
+                assertEquals(
+                        savedDocument.getHash(),
+                        savedDocument.getChunksContentHash()
+                );
+
                 List<Chunk> savedChunks =
                         chunkRepository.findByDocumentId(documentId);
 
@@ -202,6 +208,17 @@ public class DocumentChunkTransactionServiceIT {
                 assertEquals(
                         updatedContent,
                         updatedDocument.getContent()
+                );
+
+                // Verify that chunk metadata matches the updated document.
+                assertEquals(
+                        updatedDocument.getHash(),
+                        updatedDocument.getChunksContentHash()
+                );
+
+                assertNotEquals(
+                        HashUtil.sha256(originalContent),
+                        updatedDocument.getChunksContentHash()
                 );
 
                 List<Chunk> updatedChunks =

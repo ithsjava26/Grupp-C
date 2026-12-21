@@ -69,6 +69,9 @@ public class DocumentChunkTransactionService {
                         document.getContent()
                 );
 
+        // Associate the stored chunks with the document content hash.
+        document.setChunksContentHash(document.getHash());
+
         try (ClientSession session =
                      connection.getClient().startSession()) {
 
@@ -144,6 +147,9 @@ public class DocumentChunkTransactionService {
                         document.getFileName(),
                         document.getContent()
                 );
+
+        // Associate replacement chunks with the updated content hash.
+        document.setChunksContentHash(document.getHash());
 
         try (ClientSession session =
                      connection.getClient().startSession()) {

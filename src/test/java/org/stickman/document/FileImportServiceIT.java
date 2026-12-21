@@ -11,10 +11,12 @@ import org.stickman.embedding.EmbeddingService;
 import org.stickman.model.Chunk;
 import org.stickman.model.ImportResult;
 import org.bson.Document;
+import org.stickman.util.HashUtil;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -55,6 +57,7 @@ class FileImportServiceIT {
 
         return new FileImportService(
                 documentRepository,
+                chunkRepository,
                 transactionService
         );
     }
@@ -811,6 +814,212 @@ class FileImportServiceIT {
                                         .contains(updatedContent)
                         )
                 );
+
+            } finally {
+                database.drop();
+            }
+        }
+    }
+
+    /**
+     * Verifies that an unchanged legacy document
+     * receives missing chunks during reimport.
+     */
+    @Test
+    void shouldGenerateChunksForLegacyDocumentWithoutChunks(@TempDir Path tempDir) throws IOException {
+
+        Path file = tempDir.resolve("legacy.txt");
+
+        String content =
+                "Legacy document content without embeddings.";
+
+        Files.writeString(file, content);
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            MongoDatabase database =
+                    createTestDatabase(connection);
+
+            try {
+                DocumentRepository repository =
+                        new DocumentRepository(database);
+
+                ChunkRepository chunkRepository =
+                        new ChunkRepository(database);
+
+                FileImportService service =
+                        createFileImportService(connection, database);
+
+                String filePath =
+                        file.toAbsolutePath().normalize().toString();
+
+                // Simulate a document imported before chunk integration.
+                DocumentModel legacyDocument = new DocumentModel(
+                        file.getFileName().toString(),
+                        filePath,
+                        content,
+                        HashUtil.sha256(content),
+                        Instant.now()
+                );
+
+                String documentId =
+                        repository.save(legacyDocument);
+
+                // Verify that the legacy document has no chunks.
+                assertTrue(
+                        chunkRepository.findByDocumentId(documentId)
+                                .isEmpty()
+                );
+
+                // Reimport the unchanged file.
+                ImportResult result =
+                        service.importPath(file);
+
+                // The missing chunks should be generated.
+                assertEquals(0, result.imported());
+                assertEquals(1, result.updated());
+                assertEquals(0, result.skipped());
+                assertEquals(0, result.failed());
+
+                List<Chunk> chunks =
+                        chunkRepository.findByDocumentId(documentId);
+
+                assertFalse(chunks.isEmpty());
+
+                assertEquals(
+                        chunks.size(),
+                        result.chunksCreated()
+                );
+
+                // The original document ID must remain unchanged.
+                DocumentModel restored =
+                        repository.findByFilePath(filePath);
+
+                assertNotNull(restored);
+                assertEquals(documentId, restored.getId());
+
+            } finally {
+                database.drop();
+            }
+        }
+    }
+
+    /**
+     * Verifies that reimporting a document repairs stale chunks
+     * left by a previous document-only update.
+     */
+    @Test
+    void shouldRebuildStaleChunksAfterDocumentOnlyUpdate(@TempDir Path tempDir) throws IOException {
+
+        Path file = tempDir.resolve("stale-chunks.txt");
+
+        String originalContent =
+                "Original document about MongoDB transactions.";
+
+        String updatedContent =
+                "Updated document about Redis caching.";
+
+        Files.writeString(file, originalContent);
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            MongoDatabase database =
+                    createTestDatabase(connection);
+
+            try {
+                DocumentRepository repository =
+                        new DocumentRepository(database);
+
+                ChunkRepository chunkRepository =
+                        new ChunkRepository(database);
+
+                FileImportService service =
+                        createFileImportService(connection, database);
+
+                // Import the original document and its chunks.
+                ImportResult first = service.importPath(file);
+
+                assertEquals(1, first.imported());
+                assertEquals(0, first.failed());
+
+                String filePath =
+                        file.toAbsolutePath().normalize().toString();
+
+                DocumentModel original =
+                        repository.findByFilePath(filePath);
+
+                assertNotNull(original);
+
+                String documentId = original.getId();
+
+                List<Chunk> originalChunks =
+                        chunkRepository.findByDocumentId(documentId);
+
+                assertFalse(originalChunks.isEmpty());
+
+                // Simulate a legacy document-only update.
+                DocumentModel staleDocument =
+                        repository.findById(documentId);
+
+                staleDocument.setContent(updatedContent);
+                staleDocument.setHash(
+                        HashUtil.sha256(updatedContent)
+                );
+
+                // Update only the document, leaving old chunks intact.
+                assertTrue(repository.update(staleDocument));
+
+                // Verify that the legacy update left chunk metadata outdated.
+                DocumentModel beforeRepair =
+                        repository.findById(documentId);
+
+                assertNotNull(beforeRepair);
+
+                assertNotEquals(
+                        beforeRepair.getHash(),
+                        beforeRepair.getChunksContentHash()
+                );
+
+                // Update the source file to match the document hash.
+                Files.writeString(file, updatedContent);
+
+                // Reimport the unchanged document.
+                ImportResult result = service.importPath(file);
+
+                assertEquals(0, result.imported());
+                assertEquals(1, result.updated());
+                assertEquals(0, result.skipped());
+                assertEquals(0, result.failed());
+
+                DocumentModel repaired =
+                        repository.findById(documentId);
+
+                assertNotNull(repaired);
+
+                // Verify chunk metadata now matches the document.
+                assertEquals(
+                        repaired.getHash(),
+                        repaired.getChunksContentHash()
+                );
+
+                List<Chunk> repairedChunks =
+                        chunkRepository.findByDocumentId(documentId);
+
+                assertFalse(repairedChunks.isEmpty());
+
+                assertEquals(
+                        repairedChunks.size(),
+                        result.chunksCreated()
+                );
+
+                // Verify old chunks were replaced.
+                assertTrue(repairedChunks.stream().noneMatch(
+                        chunk -> chunk.text().contains(originalContent)
+                ));
+
+                assertTrue(repairedChunks.stream().anyMatch(
+                        chunk -> chunk.text().contains(updatedContent)
+                ));
 
             } finally {
                 database.drop();

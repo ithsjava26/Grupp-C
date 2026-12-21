@@ -2,6 +2,7 @@ package org.stickman.document;
 
 import org.stickman.model.ImportResult;
 import org.stickman.util.HashUtil;
+import org.stickman.chunking.ChunkRepository;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,6 +24,7 @@ public class FileImportService {
 
     private final DocumentRepository repository;
     private final DocumentChunkTransactionService transactionService;
+    private final ChunkRepository chunkRepository;
 
     private enum ImportStatus {
         IMPORTED,
@@ -39,9 +41,11 @@ public class FileImportService {
 
     public FileImportService(
             DocumentRepository repository,
+            ChunkRepository chunkRepository,
             DocumentChunkTransactionService transactionService) {
 
         this.repository = Objects.requireNonNull(repository);
+        this.chunkRepository = Objects.requireNonNull(chunkRepository);
         this.transactionService = Objects.requireNonNull(transactionService);
     }
 
@@ -111,10 +115,31 @@ public class FileImportService {
         // CASE 1: The file exists and its content has not changed.
         if (existing != null && hash.equals(existing.getHash())) {
 
+            boolean hasChunks = !chunkRepository
+                    .findByDocumentId(existing.getId())
+                    .isEmpty();
+
+            boolean chunksAreCurrent =
+                    hash.equals(existing.getChunksContentHash());
+
+            if (hasChunks && chunksAreCurrent) {
+                return new FileImportOutcome(
+                        existing.getId(),
+                        ImportStatus.SKIPPED,
+                        0
+                );
+            }
+
+            // Rebuild missing or outdated chunks.
+            DocumentChunkResult result =
+                    transactionService.updateExistingDocumentWithResult(
+                            existing
+                    );
+
             return new FileImportOutcome(
-                    existing.getId(),
-                    ImportStatus.SKIPPED,
-                    0
+                    result.documentId(),
+                    ImportStatus.UPDATED,
+                    result.chunksCreated()
             );
         }
 
