@@ -3,11 +3,13 @@ package org.stickman.search;
 import org.stickman.embedding.EmbeddingService;
 import org.stickman.model.Chunk;
 import org.stickman.model.SearchResult;
+import org.stickman.chunking.ChunkRepository;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * Performs semantic vector search by comparing query embeddings
@@ -17,11 +19,46 @@ public class VectorSearchService {
 
     private static final int MAX_RESULTS = 5;
     private final EmbeddingService embeddingService;
+    private final Supplier<List<Chunk>> chunkSupplier;
 
-    public VectorSearchService(EmbeddingService embeddingService) {
+    public VectorSearchService(EmbeddingService embeddingService,
+                               ChunkRepository chunkRepository) {
+
+        this(embeddingService, Objects.requireNonNull(
+                chunkRepository, "ChunkRepository cannot be null."
+        )::findAll);
+    }
+
+    // Allows isolated testing without a database connection
+    VectorSearchService(EmbeddingService embeddingService,
+                        Supplier<List<Chunk>> chunkSupplier) {
+
         this.embeddingService = Objects.requireNonNull(
                 embeddingService, "EmbeddingService cannot be null."
         );
+
+        this.chunkSupplier = Objects.requireNonNull(
+                chunkSupplier, "Chunk supplier cannot be null."
+        );
+    }
+
+    /**
+     * Performs semantic search across all stored document chunks.
+     */
+    public List<SearchResult> vectorSearch(String query) {
+
+        // Validate the query before accessing MongoDB
+        if (query == null || query.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Query cannot be null or blank."
+            );
+        }
+
+        // Retrieve stored chunks from MongoDB
+        List<Chunk> chunks = chunkSupplier.get();
+
+        // Delegate similarity calculation and ranking
+        return vectorSearch(query, chunks);
     }
 
     public List<SearchResult> vectorSearch(String query, List<Chunk> chunks) {

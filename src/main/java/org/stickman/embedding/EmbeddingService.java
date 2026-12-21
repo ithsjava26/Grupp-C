@@ -20,6 +20,7 @@ public class EmbeddingService {
     private final String model;
     private final Duration requestTimeout;
 
+
     private static final int EXPECTED_DIMENSION = 768;
 
     // Default constructor used by the application

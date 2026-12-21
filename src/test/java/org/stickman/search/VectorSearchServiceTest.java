@@ -2,12 +2,14 @@ package org.stickman.search;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.stickman.chunking.ChunkRepository;
 import org.stickman.embedding.EmbeddingService;
 import org.stickman.model.Chunk;
 import org.stickman.model.SearchResult;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -26,14 +28,17 @@ class VectorSearchServiceTest {
     @BeforeEach
     void setUp() {
         embeddingService = new FakeEmbeddingService();
-        vectorSearchService = new VectorSearchService(embeddingService);
+        vectorSearchService = new VectorSearchService(
+                embeddingService, List::of
+        );
     }
+
 
     // Reject a missing EmbeddingService dependency
     @Test
     void rejectsNullEmbeddingService() {
         assertThrows(NullPointerException.class,
-                () -> new VectorSearchService(null));
+                () -> new VectorSearchService(null, List::of));
     }
 
     // Reject a null search query
@@ -327,7 +332,7 @@ class VectorSearchServiceTest {
         };
 
         VectorSearchService service =
-                new VectorSearchService(failingService);
+                new VectorSearchService(failingService, List::of);
 
         List<Chunk> chunks = List.of(
                 createChunk(0, List.of(1.0, 0.0, 0.0))
@@ -342,6 +347,106 @@ class VectorSearchServiceTest {
                 "Failed to communicate with Ollama.",
                 exception.getMessage()
         );
+    }
+
+    // Reject a missing ChunkRepository dependency
+    @Test
+    void rejectsNullChunkRepository() {
+        assertThrows(NullPointerException.class,
+                () -> new VectorSearchService(
+                        embeddingService, (ChunkRepository) null
+                ));
+    }
+
+    // Reject a missing chunk supplier
+    @Test
+    void rejectsNullChunkSupplier() {
+        assertThrows(NullPointerException.class,
+                () -> new VectorSearchService(
+                        embeddingService, (Supplier<List<Chunk>>) null
+                ));
+    }
+
+    // Retrieve and rank chunks through the new search method
+    @Test
+    void searchesSuppliedChunks() {
+        VectorSearchService service = new VectorSearchService(
+                embeddingService,
+                () -> List.of(
+                        createChunk(0, List.of(0.0, 1.0, 0.0)),
+                        createChunk(1, List.of(1.0, 0.0, 0.0))
+                )
+        );
+
+        List<SearchResult> results = service.vectorSearch("Stickman");
+
+        assertEquals(2, results.size());
+        assertEquals(Integer.valueOf(1), results.getFirst().chunkIndex());
+        assertEquals(1, embeddingService.callCount);
+    }
+
+    // Avoid embedding generation when no stored chunks exist
+    @Test
+    void emptyStorageReturnsEmptyResults() {
+        assertTrue(vectorSearchService.vectorSearch("Stickman").isEmpty());
+        assertEquals(0, embeddingService.callCount);
+    }
+
+    // Propagate storage failures without generating an embedding
+    @Test
+    void propagatesStorageFailure() {
+        VectorSearchService service = new VectorSearchService(
+                embeddingService,
+                () -> {
+                    throw new IllegalStateException(
+                            "Failed to retrieve chunks from MongoDB"
+                    );
+                }
+        );
+
+        assertThrows(IllegalStateException.class,
+                () -> service.vectorSearch("Stickman"));
+
+        assertEquals(0, embeddingService.callCount);
+    }
+
+    // Validate the query before retrieving stored chunks
+    @Test
+    void validatesQueryBeforeRetrievingChunks() {
+        VectorSearchService service = new VectorSearchService(
+                embeddingService,
+                () -> {
+                    fail("Storage should not be accessed for invalid queries.");
+                    return List.of();
+                }
+        );
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.vectorSearch(null));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.vectorSearch(""));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.vectorSearch("   "));
+    }
+
+    // Retrieve fresh chunks for every search
+    @Test
+    void retrievesFreshChunksForEverySearch() {
+        List<Chunk> storedChunks = new java.util.ArrayList<>();
+
+        VectorSearchService service = new VectorSearchService(
+                embeddingService, () -> storedChunks
+        );
+
+        assertTrue(service.vectorSearch("Stickman").isEmpty());
+
+        storedChunks.add(
+                createChunk(0, List.of(1.0, 0.0, 0.0))
+        );
+
+        assertEquals(1, service.vectorSearch("Stickman").size());
     }
 
     // Create test chunks with consistent source and model metadata
