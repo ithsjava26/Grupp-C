@@ -150,6 +150,33 @@ as the highest-ranked result. Relevant queries achieved
 similarity scores between 0.3468 and 0.5567, while the
 unrelated query achieved a maximum score of 0.1453.
 
+### Transactional Import Integration
+
+The demo dataset was evaluated using the actual FileImportService,
+DocumentChunkTransactionService, MongoDB repositories and
+VectorSearchService in an isolated test database.
+
+| Verification | Result |
+|---|---|
+| Initial import | 9 documents, 37 chunks |
+| Initial import time | 13.39 s |
+| Duplicate import | 9 skipped, 0 new chunks |
+| Semantic and multilingual search | 7/7 correct top-ranked documents |
+| Document update | 3 old chunks replaced by 1 new chunk |
+| Document ID preservation | Passed |
+| Edge-case directory | 1 imported, 1 skipped, 2 failed as expected |
+| Invalid path handling | Passed |
+
+All assertions passed. Similarity scores matched the previous
+demo dataset evaluation to the reported precision.
+
+The test database and temporary document copies were removed
+after execution.
+
+This evaluation excludes CLI integration, full-text search,
+Redis caching, transaction failure simulation and automatic
+recovery of missing chunks.
+
 ### Chunk Boundary Verification
 
 | Words | Expected chunks | Actual chunk sizes | Result |
