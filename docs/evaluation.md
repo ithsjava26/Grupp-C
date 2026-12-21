@@ -127,3 +127,48 @@ in these measurements.
 
 The results are preliminary observations rather than
 a controlled scalability benchmark.
+
+## Demo Dataset Evaluation
+
+The demo dataset was evaluated using the actual chunking,
+embedding, MongoDB persistence and vector search components.
+
+| Metric | Result |
+|---|---:|
+| Documents processed | 9 |
+| Expected chunks | 37 |
+| Generated chunks | 37 |
+| Persisted chunks | 37 |
+| Total indexing time | 7.05 s |
+| Correct top-ranked document | 7/7 |
+| Successful cross-language queries | 4/4 |
+| Average search time | 34.62 ms |
+| Search time range | 26.78–44.36 ms |
+
+All seven relevant queries returned the expected document
+as the highest-ranked result. Relevant queries achieved
+similarity scores between 0.3468 and 0.5567, while the
+unrelated query achieved a maximum score of 0.1453.
+
+### Chunk Boundary Verification
+
+| Words | Expected chunks | Actual chunk sizes | Result |
+|---:|---:|---|---|
+| 250 | 1 | 250 | Pass |
+| 251 | 2 | 250, 31 | Pass |
+| 470 | 2 | 250, 250 | Pass |
+| 471 | 3 | 250, 250, 31 | Pass |
+
+All boundary cases passed, including verification of the
+30-word overlap and maximum chunk size.
+
+### Limitations
+
+- Evaluation was performed locally using a small dataset.
+- Search timings include MongoDB retrieval, query embedding
+  and cosine similarity ranking, but exclude Redis caching.
+- No minimum similarity threshold is applied.
+- Full CLI and import integration testing remains separate.
+
+See [demo queries](../demo-data/demo-queries.md) for
+the dataset and suggested verification scenarios.

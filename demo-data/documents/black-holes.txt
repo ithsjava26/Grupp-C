@@ -1,0 +1,67 @@
+Black holes and the limits of observation
+
+A black hole is associated with a region from which signals cannot travel back to a distant observer. The boundary of this region is called the event horizon. Light emitted inside that boundary cannot escape to the outside universe. The behaviour of matter and radiation near such an object is described by general relativity.
+
+Gravity and the geometry of spacetime
+
+In everyday experience, gravity is often described as a force pulling objects toward each other. General relativity offers a different conceptual picture: matter and energy affect spacetime, and the motion of freely falling objects follows its geometry. A black hole represents an extreme situation in which the geometry prevents an outward journey from inside the horizon.
+
+A common mental mistake is to picture a black hole as a hole in a flat floor. Although drawings of curved surfaces can help introduce the idea of gravity, the actual mathematical description involves both space and time. There is no need to imagine a second room beneath the universe into which matter falls. The drawing is an analogy for some properties of the geometry rather than a literal picture of the object.
+
+Consider an imaginary observer trying to communicate with a distant spacecraft. Outside the horizon, the observer may send a light signal toward the spacecraft, although its journey can be affected by the surrounding gravitational field. Inside the horizon, the observer cannot choose a future path that leads the signal back outside. The boundary is therefore important for communication as well as motion.
+
+Stars and compact objects
+
+Stars maintain their structure through a balance between gravity and the processes that produce pressure inside them. As stellar fuel is consumed, the internal conditions change. Some stars eventually leave very compact remnants. Whether a remnant becomes a white dwarf, a neutron star or a black hole depends on the physical evolution of the original star.
+
+It is tempting to treat a star's life as a simple sequence with only one possible ending. In reality, a useful explanation must account for its initial mass and interactions with the environment. A star in a binary system can exchange matter with its companion, which changes the conditions under which it evolves. Models of stellar populations therefore use a variety of starting conditions rather than describing every object with the same story.
+
+Observing an invisible object
+
+Astronomy does not always require direct observation of the object under investigation. A scientist may study how nearby stars or clouds move, infer the presence of an unseen mass, and test whether alternative explanations fit the measurements. The invisible object becomes a hypothesis supported by multiple independent observations.
+
+This reasoning can be illustrated with an everyday example. Suppose a person stands behind a curtain and moves a magnet. Someone on the other side cannot see the magnet but may notice a compass needle turning. The observed needle does not by itself reveal every property of the magnet. Additional measurements, taken from several positions, could improve the estimate. Astronomers similarly combine observations to reduce uncertainty about distant objects.
+
+Gas moving near a compact object can produce radiation as it heats up. Instruments that detect radiation at different wavelengths offer complementary views of the environment. Rather than looking for a single definitive photograph, researchers may combine measurements of motion, brightness and spectra.
+
+Gravitational waves provide another observational tool. The passage of a wave produces tiny changes in the relative distances measured by sensitive instruments. Comparing a recorded signal with calculated waveforms helps researchers investigate collisions between compact astronomical objects. The interpretation relies on careful calibration and on distinguishing interesting signals from ordinary disturbances in the instrument.
+
+Time and distance
+
+Time dilation is another concept often associated with strong gravity. Clocks located in different gravitational conditions can accumulate different amounts of elapsed time. The comparison depends on their paths and on how they exchange information. This does not mean that a person standing next to a clock necessarily sees its hands moving abnormally. Locally, ordinary physical processes continue according to their own proper time.
+
+A thought experiment may help separate the two ideas. Imagine two observers who each carry an accurate clock and travel along different routes before meeting again. Their readings can differ even if both clocks operate correctly throughout the trip. The comparison concerns the relationship between the routes through spacetime, rather than a malfunction in either clock.
+
+Popular accounts sometimes describe a journey to a black hole as a journey into the future. This shorthand can be misleading if it suggests that time has simply stopped for the traveller. A more careful explanation identifies the observers, their motion and the physical conditions in which clocks are compared.
+
+Orbiting material
+
+Matter near a massive object does not automatically fall straight inward. Motion, angular momentum and interactions with other matter influence its trajectory. Gas may form a rotating structure in which energy and angular momentum are redistributed. The bright surroundings of some compact objects can therefore be more observable than the object itself.
+
+An image of a glowing environment should not be confused with a photograph taken from inside the event horizon. Astronomical images depict radiation that has actually travelled to the detector. Calculations are needed to connect the measured pattern of brightness with the geometry and motion of the emitting material.
+
+A similar problem occurs in many areas of science. A thermal camera records infrared radiation, not temperature as an independent visual object. Converting the recorded signal into an estimate of temperature requires assumptions about the material. The same distinction between raw observation and physical interpretation becomes especially important when the target is impossible to visit.
+
+Making and testing hypotheses
+
+Imagine a research group that has detected a star moving around an apparently empty part of the sky. The group proposes that a large concentration of mass is responsible. It can calculate the expected motion under the proposed model and compare the prediction with observations made over several years.
+
+A second group might propose a different explanation, perhaps involving several objects that cannot be distinguished individually. Both groups must explain why their models produce the observed trajectory. If a new measurement contradicts one prediction, that model may need modification. Repeating the observation with another instrument can reduce the risk of a systematic measurement error.
+
+The process illustrates why scientific confidence usually depends on evidence from different directions. A model that explains only one measurement may have many competitors. A model that also explains orbital motion, radiation properties and independently recorded signals becomes more convincing. Yet agreement with existing evidence does not remove the need for future tests.
+
+Computational models
+
+Researchers use numerical simulations when mathematical equations are difficult to solve directly. A simulation may represent a volume of gas as a grid of cells, estimate how its properties change during a short time interval and repeat that process. The result is a sequence of approximate states rather than a perfect reproduction of nature.
+
+Simulation accuracy depends on assumptions and numerical resolution. A model with very large cells can miss narrow structures, while finer resolution increases memory requirements and execution time. Scientists compare calculations at multiple resolutions to investigate whether the result remains stable. They also document the initial conditions so another group can reproduce the experiment.
+
+Visualisations produced from simulations are valuable communication tools. They can show how a predicted environment changes, or how the same structure might appear from different angles. A visually striking result is not automatically scientifically accurate. The mathematical assumptions and comparison with observations are essential.
+
+Questions that remain
+
+Black holes bring together gravity, thermodynamics, quantum physics and observational astronomy. Some questions concern how to describe very extreme conditions consistently when classical and quantum descriptions must both be considered. Others concern the origin and evolution of the massive compact objects found in galaxies.
+
+The subject offers an important lesson in scientific reasoning. Not every question is answerable with the tools available today. A good explanation distinguishes established measurements, successful theoretical predictions and speculative possibilities. Keeping these categories separate helps readers understand both the remarkable achievements of modern astronomy and the reasons that research continues.
+
+Background source: Wikipedia, Black hole, https://en.wikipedia.org/wiki/Black_hole. Original demo text with illustrative examples.
