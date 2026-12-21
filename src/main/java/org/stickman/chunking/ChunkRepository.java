@@ -8,6 +8,8 @@ import com.mongodb.client.model.Indexes;
 import com.mongodb.client.ClientSession;
 import org.bson.Document;
 import org.stickman.model.Chunk;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +22,9 @@ import java.util.Objects;
 public class ChunkRepository {
 
     private final MongoCollection<Document> collection;
+
+    private static final Logger LOGGER =
+            LoggerFactory.getLogger(ChunkRepository.class);
 
     public ChunkRepository(MongoDatabase database) {
 
@@ -108,10 +113,16 @@ public class ChunkRepository {
             List<Chunk> chunks = new ArrayList<>();
 
             for (Document document : collection.find()) {
+
                 Chunk chunk = mapChunk(document);
 
                 if (chunk != null) {
                     chunks.add(chunk);
+                } else {
+                    LOGGER.warn(
+                            "Skipping malformed chunk document with _id: {}",
+                            document.get("_id")
+                    );
                 }
             }
 
@@ -141,14 +152,20 @@ public class ChunkRepository {
         try {
             List<Chunk> chunks = new ArrayList<>();
 
-            for (Document document : collection.find(
-                    Filters.eq("documentId", documentId))
+            for (Document document : collection.find(Filters
+                    .eq("documentId", documentId))
                     .sort(new Document("chunkIndex", 1))) {
 
-                    Chunk chunk = mapChunk(document);
-                    if (chunk != null) {
+                Chunk chunk = mapChunk(document);
+
+                if (chunk != null) {
                     chunks.add(chunk);
-                    }
+                } else {
+                    LOGGER.warn(
+                            "Skipping malformed chunk document with _id: {}",
+                            document.get("_id")
+                    );
+                }
             }
 
             return chunks;
