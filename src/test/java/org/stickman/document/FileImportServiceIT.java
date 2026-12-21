@@ -11,7 +11,6 @@ import org.stickman.embedding.EmbeddingService;
 import org.stickman.model.Chunk;
 import org.stickman.model.ImportResult;
 import org.bson.Document;
-import org.stickman.util.HashUtil;
 
 import java.io.IOException;
 import java.nio.file.Files;
