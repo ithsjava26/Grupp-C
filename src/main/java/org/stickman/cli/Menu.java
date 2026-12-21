@@ -3,12 +3,13 @@ package org.stickman.cli;
 import org.stickman.model.ImportResult;
 import org.stickman.model.SearchResponse;
 import org.stickman.model.SearchResult;
-import org.stickman.mock.MockImportService;
+import org.stickman.document.ImportCoordinator;
+import com.mongodb.MongoException;
+import java.io.UncheckedIOException;
 import org.stickman.search.SearchCoordinator;
 import org.stickman.tracking.SearchHistoryService;
 import org.stickman.tracking.StatisticsService;
 import redis.clients.jedis.exceptions.JedisException;
-import com.mongodb.MongoException;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -21,8 +22,7 @@ import java.util.List;
  */
 public class Menu {
 
-    // Temporary import service used until the actual implementation is integrated.
-    private final MockImportService importService = new MockImportService();
+    private final ImportCoordinator importCoordinator;
 
     private final SearchCoordinator searchCoordinator;
     private final StatisticsService statisticsService;
@@ -34,15 +34,18 @@ public class Menu {
      * @param statisticsService the service used to retrieve search statistics
      * @param searchHistoryService the service used to manage search history
      * @param searchCoordinator the search coordinator
+     * @param importCoordinator the import coordinator
      */
     public Menu(
             StatisticsService statisticsService,
             SearchHistoryService searchHistoryService,
-            SearchCoordinator searchCoordinator) {
+            SearchCoordinator searchCoordinator,
+            ImportCoordinator importCoordinator) {
 
         this.statisticsService = statisticsService;
         this.searchHistoryService = searchHistoryService;
         this.searchCoordinator = searchCoordinator;
+        this.importCoordinator = importCoordinator;
     }
 
     /**
@@ -70,8 +73,7 @@ public class Menu {
     }
 
     /**
-     * Prompts the user for a file path, validates the input
-     * and delegates the import to the import service.
+     * Prompts the user for a file path and delegates the import.
      */
     private void importFile() {
         String path = IO.readln("Enter file path: ");
@@ -81,12 +83,7 @@ public class Menu {
             return;
         }
 
-        try {
-            ImportResult result = importService.importPath(Path.of(path));
-            showImportResult(result);
-        } catch (InvalidPathException e) {
-            IO.println("Invalid path.");
-        }
+        executeImport(path);
     }
 
     /**
@@ -109,8 +106,7 @@ public class Menu {
     }
 
     /**
-     * Prompts the user for a directory path, validates the input
-     * and delegates the import to the import service.
+     * Prompts the user for a directory path and delegates the import.
      */
     private void importDirectory() {
         String path = IO.readln("Enter directory path: ");
@@ -120,12 +116,7 @@ public class Menu {
             return;
         }
 
-        try {
-            ImportResult result = importService.importPath(Path.of(path));
-            showImportResult(result);
-        } catch (InvalidPathException e) {
-            IO.println("Invalid path.");
-        }
+        executeImport(path);
     }
 
     /**
@@ -281,6 +272,29 @@ public class Menu {
             IO.println("Invalid search: " + e.getMessage());
         } catch (IllegalStateException | JedisException | MongoException e) {
             IO.println("Search failed: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Executes an import through the coordinator and displays
+     * the result without terminating the CLI on import failure.
+     *
+     * @param path the file or directory path
+     */
+    private void executeImport(String path) {
+        try {
+            ImportResult result =
+                    importCoordinator.importPath(Path.of(path));
+
+            showImportResult(result);
+
+        } catch (InvalidPathException e) {
+            IO.println("Invalid path.");
+        } catch (IllegalArgumentException e) {
+            IO.println("Invalid import: " + e.getMessage());
+        } catch (IllegalStateException | MongoException |
+                 UncheckedIOException e) {
+            IO.println("Import failed: " + e.getMessage());
         }
     }
 

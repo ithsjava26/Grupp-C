@@ -59,16 +59,17 @@ MongoTransactionTest verifies:
 Integration tests use isolated databases with automatic
 test data cleanup.
 
-### Redis
+### Redis and Import Coordination
 
-| Component | Integration Tests | Status |
-|---|---:|---|
-| RedisConnection | 3 | Passed |
-| CacheService | 6 | Passed |
-| StatisticsService | 6 | Passed |
-| SearchHistoryService | 5 | Passed |
-| SearchCoordinator | 15 | Passed |
-| **Total** | **35** | **35 passed** |
+| Component | Unit Tests | Integration Tests | Status |
+|---|---:|---:|---|
+| RedisConnection | 0 | 3 | Passed |
+| CacheService | 0 | 8 | Passed |
+| StatisticsService | 0 | 6 | Passed |
+| SearchHistoryService | 0 | 5 | Passed |
+| SearchCoordinator | 0 | 15 | Passed |
+| ImportCoordinator | 8 | 0 | Passed |
+| **Total** | **8** | **37** | **45 passed** |
 
 Test coverage includes:
 
@@ -80,9 +81,13 @@ Test coverage includes:
 - Invalid search input and empty search results.
 - Recovery from corrupted cached data.
 - Continued search execution during Redis failures.
+- Recovery from incomplete cache invalidation.
+- Cache invalidation after document imports and updates.
+- Handling of uncertain import outcomes.
+- Preservation of cached results when unchanged files are skipped.
 
 These tests use a local Redis instance and simulated
-search services where applicable.
+search or import services where applicable.
 
 Run tests against a development environment, as cache
 invalidation tests remove existing cached search results.
@@ -93,32 +98,39 @@ The following checklist covers the main assignment requirements.
 
 ### Document Import
 
-- [ ] Import TXT and Markdown files.
-- [ ] Import directories containing multiple documents.
-- [ ] Handle invalid paths, empty and unsupported files.
-- [ ] Skip unchanged documents and update modified documents.
-- [ ] Verify document and chunk persistence.
+- [x] Import TXT and Markdown files.
+- [x] Import directories containing multiple documents.
+- [x] Handle invalid paths, empty and unsupported files.
+- [x] Skip unchanged documents and update modified documents.
+- [x] Verify document and chunk persistence.
 
 ### Search
 
 - [ ] Full-text search using words and phrases.
-- [ ] Semantic vector search.
-- [ ] English, Swedish and cross-language retrieval.
-- [ ] Correct ranking, scores and source metadata.
+- [x] Semantic vector search.
+- [x] English, Swedish and cross-language retrieval.
+- [x] Correct ranking, scores and source metadata.
 
 ### Redis
 
-- [ ] Cache hits, misses and TTL expiration.
-- [ ] Cache invalidation after document changes.
-- [ ] Search statistics and counters.
-- [ ] Bounded recent search history.
+- [x] Cache hits and misses.
+- [ ] Manual verification of TTL expiration.
+- [x] Cache invalidation after document changes.
+- [x] Search statistics and counters.
+- [x] Bounded recent search history.
+
+TTL expiration is also covered by automated Redis tests.
 
 ### Reliability
 
-- [ ] Controlled handling of invalid input.
-- [ ] Controlled handling of unavailable services.
-- [ ] Transaction rollback on failure.
-- [ ] Recovery after service restart.
+- [x] Controlled handling of invalid input.
+- [x] Controlled handling of Redis failures.
+- [x] Recovery after Redis restart.
+- [x] Cache invalidation after application restart.
+- [ ] Manual verification of unavailable MongoDB and Ollama services.
+- [ ] End-to-end transaction rollback verification.
+
+Transaction rollback is covered by automated MongoDB tests.
 
 ## Further Documentation
 

@@ -11,15 +11,16 @@ import java.util.Set;
 
 /**
  * Manages cached search results in Redis.
- * Responsible for storing, retrieving and invalidating
- * cached results.
- * Leaves recovery from cache failures to the caller.
+ * Prevents outdated results from being used when
+ * cache invalidation has not completed successfully.
  */
 public class CacheService {
 
     private final RedisClient client;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private static final int TTL_SECONDS = 300;
+
+    private boolean invalidationPending;
 
     /**
      * Initializes the cache service using an existing Redis client.
@@ -53,6 +54,8 @@ public class CacheService {
      */
     public void save(String searchType, String query,
                      List<SearchResult> results) {
+        ensureCacheIsValid();
+
         String key = createKey(searchType, query);
 
         try {
@@ -77,6 +80,8 @@ public class CacheService {
      * @throws redis.clients.jedis.exceptions.JedisException if Redis fails
      */
     public List<SearchResult> get(String searchType, String query) {
+        ensureCacheIsValid();
+
         String key = createKey(searchType, query);
         String json = client.get(key);
 
@@ -104,16 +109,38 @@ public class CacheService {
     }
 
     /**
-     * Removes all cached search results without affecting
-     * search history or statistics.
+     * Invalidates cached search results.
+     * Keeps the invalidation pending if Redis operations fail.
      *
      * @throws redis.clients.jedis.exceptions.JedisException if Redis fails
      */
     public void invalidate() {
+        invalidationPending = true;
+
+        deleteCachedResults();
+
+        invalidationPending = false;
+    }
+
+    /**
+     * Removes all cached search results without affecting
+     * search history or statistics.
+     */
+    void deleteCachedResults() {
         Set<String> keys = client.keys("cache:*");
 
         if (!keys.isEmpty()) {
             client.del(keys.toArray(new String[0]));
+        }
+    }
+
+    /**
+     * Retries incomplete cache invalidation before allowing
+     * cached results to be retrieved or stored.
+     */
+    private void ensureCacheIsValid() {
+        if (invalidationPending) {
+            invalidate();
         }
     }
 }
