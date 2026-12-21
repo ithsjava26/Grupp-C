@@ -17,6 +17,7 @@ import org.stickman.chunking.ChunkRepository;
 import org.stickman.chunking.ChunkService;
 import org.stickman.embedding.EmbeddingService;
 import org.stickman.embedding.ChunkEmbeddingService;
+import redis.clients.jedis.exceptions.JedisException;
 
 /**
  * Entry point of the application.
@@ -35,6 +36,15 @@ public class Main {
         try (MongoConnection mongo = new MongoConnection()) {
             CacheService cacheService =
                     new CacheService(redis.getClient());
+
+            // Discard potentially outdated cache entries after a previous interruption.
+            try {
+                cacheService.invalidate();
+            } catch (JedisException e) {
+                System.err.println(
+                        "Warning: Startup cache invalidation failed."
+                );
+            }
 
             StatisticsService statisticsService =
                     new StatisticsService(redis.getClient());

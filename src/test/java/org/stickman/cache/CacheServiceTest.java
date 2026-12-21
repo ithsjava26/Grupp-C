@@ -5,6 +5,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.stickman.connection.RedisConnection;
 import org.stickman.model.SearchResult;
+import redis.clients.jedis.RedisClient;
+import redis.clients.jedis.exceptions.JedisConnectionException;
 
 import java.util.List;
 
@@ -110,6 +112,95 @@ class CacheServiceTest {
                     "stats:cache-test",
                     "history:cache-test"
             );
+        }
+    }
+
+    /**
+     * Verifies that outdated cached results cannot be retrieved
+     * until a failed invalidation has completed successfully.
+     */
+    @Test
+    void testCacheReadRetriesFailedInvalidation() {
+        FailingInvalidationCacheService failingCache =
+                new FailingInvalidationCacheService(redis.getClient());
+
+        failingCache.save("vector", "cache-test", List.of());
+
+        failingCache.failOnDeletion = true;
+
+        assertThrows(JedisConnectionException.class,
+                failingCache::invalidate);
+
+        // Verify that the outdated entry still exists in Redis.
+        assertNotNull(redis.getClient().get(
+                "cache:vector:cache-test"));
+
+        // The outdated entry must not be returned.
+        assertThrows(JedisConnectionException.class,
+                () -> failingCache.get("vector", "cache-test"));
+
+        // Simulate recovery of the invalidation operation.
+        failingCache.failOnDeletion = false;
+
+        assertNull(failingCache.get("vector", "cache-test"));
+    }
+
+    /**
+     * Verifies that new results cannot be cached until
+     * an incomplete invalidation has been retried successfully.
+     */
+    @Test
+    void testCacheWriteRetriesFailedInvalidation() {
+        FailingInvalidationCacheService failingCache =
+                new FailingInvalidationCacheService(redis.getClient());
+
+        failingCache.save("fulltext", "cache-test", List.of());
+
+        failingCache.failOnDeletion = true;
+
+        assertThrows(JedisConnectionException.class,
+                failingCache::invalidate);
+
+        List<SearchResult> freshResults = List.of(
+                new SearchResult(
+                        "doc2", "updated.txt",
+                        "Updated content", 0.95, 0)
+        );
+
+        assertThrows(JedisConnectionException.class,
+                () -> failingCache.save(
+                        "vector", "cache-test", freshResults));
+
+        // Simulate recovery of the invalidation operation.
+        failingCache.failOnDeletion = false;
+
+        failingCache.save("vector", "cache-test", freshResults);
+
+        assertNull(failingCache.get("fulltext", "cache-test"));
+
+        assertEquals(freshResults,
+                failingCache.get("vector", "cache-test"));
+    }
+
+    /**
+     * Test double used to simulate failures during cache invalidation.
+     */
+    private static class FailingInvalidationCacheService extends CacheService {
+
+        private boolean failOnDeletion;
+
+        FailingInvalidationCacheService(RedisClient client) {
+            super(client);
+        }
+
+        @Override
+        void deleteCachedResults() {
+            if (failOnDeletion) {
+                throw new JedisConnectionException(
+                        "Simulated cache invalidation failure");
+            }
+
+            super.deleteCachedResults();
         }
     }
 }

@@ -71,10 +71,11 @@ class ImportCoordinatorTest {
     }
 
     /**
-     * Verifies that failed imports do not invalidate the cache.
+     * Verifies cache invalidation after a failed import
+     * because the database outcome may be uncertain.
      */
     @Test
-    void shouldPreserveCacheWhenImportFails() {
+    void shouldInvalidateCacheWhenImportFails() {
         ImportResult result =
                 new ImportResult(0, 0, 0, 1, 0,
                         List.of("Import failed"));
@@ -83,7 +84,7 @@ class ImportCoordinatorTest {
                 new ImportCoordinator(path -> result, cacheService);
 
         assertEquals(result, coordinator.importPath(PATH));
-        assertEquals(0, cacheService.invalidations);
+        assertEquals(1, cacheService.invalidations);
     }
 
     /**
@@ -103,17 +104,33 @@ class ImportCoordinatorTest {
     }
 
     /**
-     * Verifies that import exceptions propagate without
-     * invalidating the cache.
+     * Verifies that unexpected import exceptions propagate
+     * and trigger cache invalidation.
      */
     @Test
-    void shouldPropagateImportException() {
+    void shouldInvalidateCacheAndPropagateImportException() {
         ImportCoordinator coordinator =
                 new ImportCoordinator(path -> {
                     throw new IllegalStateException("Import failed");
                 }, cacheService);
 
         assertThrows(IllegalStateException.class,
+                () -> coordinator.importPath(PATH));
+
+        assertEquals(1, cacheService.invalidations);
+    }
+
+    /**
+     * Verifies that invalid input does not invalidate the cache.
+     */
+    @Test
+    void shouldPreserveCacheWhenPathIsInvalid() {
+        ImportCoordinator coordinator =
+                new ImportCoordinator(path -> {
+                    throw new IllegalArgumentException("Invalid path");
+                }, cacheService);
+
+        assertThrows(IllegalArgumentException.class,
                 () -> coordinator.importPath(PATH));
 
         assertEquals(0, cacheService.invalidations);
