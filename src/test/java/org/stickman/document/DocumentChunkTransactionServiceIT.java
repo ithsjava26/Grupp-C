@@ -1,7 +1,9 @@
 package org.stickman.document;
 
+import com.mongodb.MongoException;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
+import com.mongodb.MongoBulkWriteException;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
@@ -75,6 +77,12 @@ public class DocumentChunkTransactionServiceIT {
 
                 assertNotNull(savedDocument);
 
+                // Verify that chunk metadata matches the document content.
+                assertEquals(
+                        savedDocument.getHash(),
+                        savedDocument.getChunksContentHash()
+                );
+
                 List<Chunk> savedChunks =
                         chunkRepository.findByDocumentId(documentId);
 
@@ -92,8 +100,8 @@ public class DocumentChunkTransactionServiceIT {
                 );
 
                 assertTrue(
-                        savedChunks.stream().allMatch(
-                                chunk -> !chunk.embedding().isEmpty()
+                        savedChunks.stream().noneMatch(
+                                chunk -> chunk.embedding().isEmpty()
                         )
                 );
 
@@ -200,6 +208,17 @@ public class DocumentChunkTransactionServiceIT {
                 assertEquals(
                         updatedContent,
                         updatedDocument.getContent()
+                );
+
+                // Verify that chunk metadata matches the updated document.
+                assertEquals(
+                        updatedDocument.getHash(),
+                        updatedDocument.getChunksContentHash()
+                );
+
+                assertNotEquals(
+                        HashUtil.sha256(originalContent),
+                        updatedDocument.getChunksContentHash()
                 );
 
                 List<Chunk> updatedChunks =
@@ -312,7 +331,7 @@ public class DocumentChunkTransactionServiceIT {
                                 .append("validator",
                                         new Document("text",
                                                 new Document("$eq",
-                                                        originalChunks.get(0).text()
+                                                        originalChunks.getFirst().text()
                                                 )
                                         )
                                 )
@@ -332,10 +351,30 @@ public class DocumentChunkTransactionServiceIT {
                         HashUtil.sha256(updatedContent)
                 );
 
-                // The chunk insertion should fail.
-                assertThrows(
+                // Capture the exception from the failed transaction.
+                IllegalStateException exception = assertThrows(
                         IllegalStateException.class,
                         () -> service.updateExistingDocument(updatedDocument)
+                );
+
+                // Verify that MongoDB caused the failure.
+                assertInstanceOf(
+                        MongoException.class,
+                        exception.getCause()
+                );
+
+                // Verify that MongoDB rejected the replacement chunks.
+                MongoBulkWriteException mongoException =
+                        assertInstanceOf(
+                                MongoBulkWriteException.class,
+                                exception.getCause()
+                        );
+
+                // Verify the document validation error code.
+                assertTrue(
+                        mongoException.getWriteErrors().stream()
+                                .anyMatch(error -> error.getCode() == 121),
+                        "Expected MongoDB document validation error (code 121)"
                 );
 
                 // Verify that the original document was restored.
@@ -371,8 +410,8 @@ public class DocumentChunkTransactionServiceIT {
                 );
 
                 assertEquals(
-                        originalChunks.get(0).text(),
-                        restoredChunks.get(0).text()
+                        originalChunks.getFirst().text(),
+                        restoredChunks.getFirst().text()
                 );
 
             } finally {
@@ -517,6 +556,186 @@ public class DocumentChunkTransactionServiceIT {
                                                     documentId.toUpperCase(Locale.ROOT)
                                             )
                                     )
+                            );
+
+                    connection.getDatabase()
+                            .getCollection("documents")
+                            .deleteOne(
+                                    Filters.eq(
+                                            "_id",
+                                            new ObjectId(documentId)
+                                    )
+                            );
+                }
+            }
+        }
+    }
+
+    /**
+     * Verifies that a successful transaction returns
+     * the correct document ID and stored chunk count.
+     */
+    @Test
+    void shouldReturnDocumentIdAndChunkCount() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository documentRepository =
+                    new DocumentRepository(connection.getDatabase());
+
+            ChunkRepository chunkRepository =
+                    new ChunkRepository(connection.getDatabase());
+
+            ChunkEmbeddingService chunkEmbeddingService =
+                    new ChunkEmbeddingService(
+                            new ChunkService(),
+                            new EmbeddingService()
+                    );
+
+            DocumentChunkTransactionService service =
+                    new DocumentChunkTransactionService(
+                            connection,
+                            documentRepository,
+                            chunkRepository,
+                            chunkEmbeddingService
+                    );
+
+            String content =
+                    "MongoDB stores documents and their embeddings.";
+
+            DocumentModel document = new DocumentModel(
+                    "chunk-count-test.txt",
+                    "chunk-count-" + UUID.randomUUID() + ".txt",
+                    content,
+                    HashUtil.sha256(content),
+                    Instant.now()
+            );
+
+            String documentId = null;
+
+            try {
+                DocumentChunkResult result =
+                        service.saveNewDocumentWithResult(document);
+
+                documentId = result.documentId();
+
+                List<Chunk> savedChunks =
+                        chunkRepository.findByDocumentId(documentId);
+
+                assertNotNull(
+                        documentRepository.findById(documentId)
+                );
+
+                assertFalse(savedChunks.isEmpty());
+
+                assertEquals(
+                        savedChunks.size(),
+                        result.chunksCreated()
+                );
+
+            } finally {
+                if (documentId != null) {
+                    connection.getDatabase()
+                            .getCollection("chunks")
+                            .deleteMany(
+                                    Filters.eq("documentId", documentId)
+                            );
+
+                    connection.getDatabase()
+                            .getCollection("documents")
+                            .deleteOne(
+                                    Filters.eq(
+                                            "_id",
+                                            new ObjectId(documentId)
+                                    )
+                            );
+                }
+            }
+        }
+    }
+
+    /**
+     * Verifies that updating a document returns
+     * the correct ID and replacement chunk count.
+     */
+    @Test
+    void shouldReturnChunkCountWhenUpdatingDocument() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository documentRepository =
+                    new DocumentRepository(connection.getDatabase());
+
+            ChunkRepository chunkRepository =
+                    new ChunkRepository(connection.getDatabase());
+
+            ChunkEmbeddingService chunkEmbeddingService =
+                    new ChunkEmbeddingService(
+                            new ChunkService(),
+                            new EmbeddingService()
+                    );
+
+            DocumentChunkTransactionService service =
+                    new DocumentChunkTransactionService(
+                            connection,
+                            documentRepository,
+                            chunkRepository,
+                            chunkEmbeddingService
+                    );
+
+            String originalContent = "Original MongoDB content.";
+            String updatedContent = "Updated Redis caching content.";
+
+            DocumentModel document = new DocumentModel(
+                    "update-count-test.txt",
+                    "update-count-" + UUID.randomUUID() + ".txt",
+                    originalContent,
+                    HashUtil.sha256(originalContent),
+                    Instant.now()
+            );
+
+            String documentId = null;
+
+            try {
+                documentId = service.saveNewDocument(document);
+
+                DocumentModel savedDocument =
+                        documentRepository.findById(documentId);
+
+                assertNotNull(savedDocument);
+
+                savedDocument.setContent(updatedContent);
+                savedDocument.setHash(
+                        HashUtil.sha256(updatedContent)
+                );
+
+                DocumentChunkResult result =
+                        service.updateExistingDocumentWithResult(
+                                savedDocument
+                        );
+
+                List<Chunk> storedChunks =
+                        chunkRepository.findByDocumentId(documentId);
+
+                assertEquals(documentId, result.documentId());
+                assertFalse(storedChunks.isEmpty());
+                assertEquals(
+                        storedChunks.size(),
+                        result.chunksCreated()
+                );
+
+                assertEquals(
+                        updatedContent,
+                        documentRepository.findById(documentId)
+                                .getContent()
+                );
+
+            } finally {
+                if (documentId != null) {
+                    connection.getDatabase()
+                            .getCollection("chunks")
+                            .deleteMany(
+                                    Filters.eq("documentId", documentId)
                             );
 
                     connection.getDatabase()
