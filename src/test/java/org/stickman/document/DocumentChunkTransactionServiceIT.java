@@ -92,8 +92,8 @@ public class DocumentChunkTransactionServiceIT {
                 );
 
                 assertTrue(
-                        savedChunks.stream().allMatch(
-                                chunk -> !chunk.embedding().isEmpty()
+                        savedChunks.stream().noneMatch(
+                                chunk -> chunk.embedding().isEmpty()
                         )
                 );
 
@@ -312,7 +312,7 @@ public class DocumentChunkTransactionServiceIT {
                                 .append("validator",
                                         new Document("text",
                                                 new Document("$eq",
-                                                        originalChunks.get(0).text()
+                                                        originalChunks.getFirst().text()
                                                 )
                                         )
                                 )
@@ -371,8 +371,8 @@ public class DocumentChunkTransactionServiceIT {
                 );
 
                 assertEquals(
-                        originalChunks.get(0).text(),
-                        restoredChunks.get(0).text()
+                        originalChunks.getFirst().text(),
+                        restoredChunks.getFirst().text()
                 );
 
             } finally {

@@ -114,8 +114,8 @@ class FileImportServiceIT {
                         chunk -> documentId.equals(chunk.documentId())
                 ));
 
-                assertTrue(chunks.stream().allMatch(
-                        chunk -> !chunk.embedding().isEmpty()
+                assertTrue(chunks.stream().noneMatch(
+                        chunk -> chunk.embedding().isEmpty()
                 ));
 
             } finally {
