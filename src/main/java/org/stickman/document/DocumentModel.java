@@ -19,6 +19,8 @@ public class DocumentModel {
 
     private String hash;
 
+    private String chunksContentHash;
+
     private Instant lastModified;
 
     public DocumentModel() {}
@@ -82,6 +84,24 @@ public class DocumentModel {
 
     public void setLastModified(Instant lastModified) {
         this.lastModified = lastModified;
+    }
+
+    /**
+     * Returns the content hash associated with stored chunks.
+     *
+     * @return hash of the chunk source content
+     */
+    public String getChunksContentHash() {
+        return chunksContentHash;
+    }
+
+    /**
+     * Sets the content hash associated with stored chunks.
+     *
+     * @param chunksContentHash hash of the chunk source content
+     */
+    public void setChunksContentHash(String chunksContentHash) {
+        this.chunksContentHash = chunksContentHash;
     }
 
 }

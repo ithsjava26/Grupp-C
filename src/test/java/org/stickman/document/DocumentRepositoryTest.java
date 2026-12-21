@@ -1,9 +1,11 @@
 package org.stickman.document;
 
 import com.mongodb.client.ClientSession;
+import com.mongodb.client.model.Filters;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.stickman.connection.MongoConnection;
+import org.stickman.util.HashUtil;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -474,6 +476,61 @@ class DocumentRepositoryTest {
                                 null
                         )
                 );
+            }
+        }
+    }
+
+    /**
+     * Verifies that chunk content metadata is persisted
+     * and restored when reading a document.
+     */
+    @Test
+    void shouldSaveAndRetrieveChunksContentHash() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(connection.getDatabase());
+
+            String content = "Test content for chunk metadata";
+            String hash = HashUtil.sha256(content);
+
+            DocumentModel document = new DocumentModel(
+                    "chunk-metadata-test.txt",
+                    "chunk-metadata-" + UUID.randomUUID() + ".txt",
+                    content,
+                    hash,
+                    Instant.now()
+            );
+
+            document.setChunksContentHash(hash);
+
+            String documentId = null;
+
+            try {
+                documentId = repository.save(document);
+
+                DocumentModel found =
+                        repository.findById(documentId);
+
+                assertNotNull(found);
+
+                assertEquals(
+                        hash,
+                        found.getChunksContentHash()
+                );
+
+            } finally {
+                if (documentId != null) {
+                    connection.getDatabase()
+                            .getCollection("documents")
+                            .deleteOne(
+                                    Filters.eq(
+                                            "_id",
+                                            new ObjectId(documentId)
+                                    )
+                            );
+                }
             }
         }
     }

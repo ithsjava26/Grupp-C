@@ -38,6 +38,14 @@ public class DocumentRepository {
                 .append("content", documentModel.getContent())
                 .append("hash", documentModel.getHash());
 
+        // Preserve chunk metadata when available.
+        if (documentModel.getChunksContentHash() != null) {
+            document.append(
+                    "chunksContentHash",
+                    documentModel.getChunksContentHash()
+            );
+        }
+
         //If documentModel has a last modified date, convert it to Date object and add it to the document
         if (documentModel.getLastModified() != null) {
             document.append("lastModified", Date.from(documentModel.getLastModified()));
@@ -78,6 +86,13 @@ public class DocumentRepository {
                 .append("filePath", documentModel.getFilePath())
                 .append("content", documentModel.getContent())
                 .append("hash", documentModel.getHash());
+
+        if (documentModel.getChunksContentHash() != null) {
+            document.append(
+                    "chunksContentHash",
+                    documentModel.getChunksContentHash()
+            );
+        }
 
         if (documentModel.getLastModified() != null) {
             document.append(
@@ -128,6 +143,13 @@ public class DocumentRepository {
                 .append("filePath", documentModel.getFilePath())
                 .append("content", documentModel.getContent())
                 .append("hash", documentModel.getHash());
+
+        if (documentModel.getChunksContentHash() != null) {
+            document.append(
+                    "chunksContentHash",
+                    documentModel.getChunksContentHash()
+            );
+        }
 
         if (documentModel.getLastModified() != null) {
             document.append(
@@ -263,6 +285,14 @@ public class DocumentRepository {
                 .append("content", documentModel.getContent())
                 .append("hash", documentModel.getHash());
 
+        // Include chunk metadata in the transactional update.
+        if (documentModel.getChunksContentHash() != null) {
+            updates.append(
+                    "chunksContentHash",
+                    documentModel.getChunksContentHash()
+            );
+        }
+
         if (documentModel.getLastModified() != null) {
             updates.append(
                     "lastModified",
@@ -319,6 +349,10 @@ public class DocumentRepository {
 
         result.setHash(
                 document.getString("hash")
+        );
+
+        result.setChunksContentHash(
+                document.getString("chunksContentHash")
         );
 
         Date lastModified =
