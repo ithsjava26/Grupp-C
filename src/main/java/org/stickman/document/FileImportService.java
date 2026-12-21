@@ -11,6 +11,7 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 /**
@@ -21,6 +22,7 @@ import java.util.stream.Stream;
 public class FileImportService {
 
     private final DocumentRepository repository;
+    private final DocumentChunkTransactionService transactionService;
 
     private enum ImportStatus {
         IMPORTED,
@@ -30,13 +32,17 @@ public class FileImportService {
 
     private record FileImportOutcome(
             String documentId,
-            ImportStatus status
+            ImportStatus status,
+            int chunksCreated
     ) {
     }
 
-    public FileImportService(DocumentRepository repository) {
+    public FileImportService(
+            DocumentRepository repository,
+            DocumentChunkTransactionService transactionService) {
 
-        this.repository = repository;
+        this.repository = Objects.requireNonNull(repository);
+        this.transactionService = Objects.requireNonNull(transactionService);
     }
 
     /**
@@ -107,7 +113,8 @@ public class FileImportService {
 
             return new FileImportOutcome(
                     existing.getId(),
-                    ImportStatus.SKIPPED
+                    ImportStatus.SKIPPED,
+                    0
             );
         }
 
@@ -119,17 +126,15 @@ public class FileImportService {
             existing.setHash(hash);
             existing.setLastModified(lastModified);
 
-            boolean updated = repository.update(existing);
-
-            if (!updated) {
-                throw new IllegalStateException(
-                        "Could not update document: " + filePath
-                );
-            }
+            DocumentChunkResult result =
+                    transactionService.updateExistingDocumentWithResult(
+                            existing
+                    );
 
             return new FileImportOutcome(
-                    existing.getId(),
-                    ImportStatus.UPDATED
+                    result.documentId(),
+                    ImportStatus.UPDATED,
+                    result.chunksCreated()
             );
         }
 
@@ -142,11 +147,15 @@ public class FileImportService {
                 lastModified
         );
 
-        String documentId = repository.save(document);
+        DocumentChunkResult result =
+                transactionService.saveNewDocumentWithResult(
+                        document
+                );
 
         return new FileImportOutcome(
-                documentId,
-                ImportStatus.IMPORTED
+                result.documentId(),
+                ImportStatus.IMPORTED,
+                result.chunksCreated()
         );
     }
 
@@ -185,6 +194,7 @@ public class FileImportService {
         int updated = 0;
         int skipped = 0;
         int failed = 0;
+        int chunksCreated = 0;
 
         List<String> errors = new ArrayList<>();
 
@@ -214,6 +224,8 @@ public class FileImportService {
                         case SKIPPED -> skipped++;
                     }
 
+                    chunksCreated += outcome.chunksCreated();
+
                 } catch (IOException | RuntimeException e) {
 
                     failed++;
@@ -236,7 +248,7 @@ public class FileImportService {
                 updated,
                 skipped,
                 failed,
-                0,          //TODO, when integrated with chunks (Laura)
+                chunksCreated,
                 List.copyOf(errors)
         );
     }
@@ -279,7 +291,7 @@ public class FileImportService {
                         updated,
                         skipped,
                         0,
-                        0,
+                        outcome.chunksCreated(),
                         List.of()
                 );
 
