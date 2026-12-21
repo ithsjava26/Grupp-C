@@ -1,7 +1,12 @@
 package org.stickman.search;
 
+import com.mongodb.client.MongoClient;
+import com.mongodb.client.MongoClients;
+import com.mongodb.client.MongoDatabase;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.stickman.chunking.ChunkRepository;
 import org.stickman.chunking.ChunkService;
 import org.stickman.embedding.ChunkEmbeddingService;
 import org.stickman.embedding.EmbeddingService;
@@ -10,19 +15,22 @@ import org.stickman.model.SearchResult;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Tests the complete semantic search pipeline using real embeddings.
- * Requires Ollama and the configured embedding model to be running.
+ * Tests the complete semantic search pipeline using real embeddings
+ * and chunks stored in MongoDB.
+ * Requires MongoDB, Ollama and the configured embedding model to be running.
  */
 class VectorSearchServiceIT {
 
     private static VectorSearchService vectorSearchService;
-    private static List<Chunk> chunks;
+    private static MongoClient mongoClient;
+    private static MongoDatabase testDatabase;
 
-    // Generate embedded test documents once for all tests
+    // Generate and store embedded test documents once for all tests
     @BeforeAll
     static void setUp() {
         EmbeddingService embeddingService = new EmbeddingService();
@@ -31,9 +39,21 @@ class VectorSearchServiceIT {
         ChunkEmbeddingService chunkEmbeddingService =
                 new ChunkEmbeddingService(chunkService, embeddingService);
 
-        vectorSearchService = new VectorSearchService(embeddingService);
+        // Create an isolated MongoDB test database
+        mongoClient = MongoClients.create("mongodb://localhost:27017");
 
-        chunks = new ArrayList<>();
+        testDatabase = mongoClient.getDatabase(
+                "stickman_vector_test_" + UUID.randomUUID()
+        );
+
+        ChunkRepository chunkRepository =
+                new ChunkRepository(testDatabase);
+
+        vectorSearchService = new VectorSearchService(
+                embeddingService, chunkRepository
+        );
+
+        List<Chunk> chunks = new ArrayList<>();
 
         chunks.addAll(chunkEmbeddingService.generateChunkEmbeddings(
                 "doc1",
@@ -76,13 +96,30 @@ class VectorSearchServiceIT {
                 "Tomato plants require sunlight, regular watering "
                         + "and nutrient-rich soil to grow."
         ));
+
+        // Persist embedded chunks in MongoDB
+        chunkRepository.saveAll(chunks);
+    }
+
+    // Remove the isolated test database and close the connection
+    @AfterAll
+    static void tearDown() {
+        try {
+            if (testDatabase != null) {
+                testDatabase.drop();
+            }
+        } finally {
+            if (mongoClient != null) {
+                mongoClient.close();
+            }
+        }
     }
 
     // Verify that semantic search retrieves the relevant document
     @Test
     void retrievesRelevantDocument() {
         List<SearchResult> results = vectorSearchService.vectorSearch(
-                "Escaping from jail", chunks
+                "Escaping from jail"
         );
 
         assertFalse(results.isEmpty());
@@ -93,7 +130,7 @@ class VectorSearchServiceIT {
     @Test
     void retrievesDocumentUsingParaphrasedQuery() {
         List<SearchResult> results = vectorSearchService.vectorSearch(
-                "Preparing a sweet dessert in the kitchen", chunks
+                "Preparing a sweet dessert in the kitchen"
         );
 
         assertEquals("cooking.txt", results.getFirst().fileName());
@@ -103,7 +140,7 @@ class VectorSearchServiceIT {
     @Test
     void supportsSwedishQueries() {
         List<SearchResult> results = vectorSearchService.vectorSearch(
-                "En person som gömmer sig från polisen", chunks
+                "En person som gömmer sig från polisen"
         );
 
         assertEquals("swedish.txt", results.getFirst().fileName());
@@ -113,13 +150,13 @@ class VectorSearchServiceIT {
     @Test
     void supportsCrossLanguageSearch() {
         List<SearchResult> results = vectorSearchService.vectorSearch(
-                "A planet with rings made of frozen water", chunks
+                "A planet with rings made of frozen water"
         );
 
         assertEquals("space.txt", results.getFirst().fileName());
 
         List<SearchResult> swedishResults = vectorSearchService.vectorSearch(
-                "En planet med ringar av is", chunks
+                "En planet med ringar av is"
         );
 
         assertEquals("space.txt", swedishResults.getFirst().fileName());
@@ -129,7 +166,7 @@ class VectorSearchServiceIT {
     @Test
     void ranksRealEmbeddingsByDescendingScore() {
         List<SearchResult> results = vectorSearchService.vectorSearch(
-                "Java classes and objects", chunks
+                "Java classes and objects"
         );
 
         assertEquals("programming.txt", results.getFirst().fileName());
@@ -145,7 +182,7 @@ class VectorSearchServiceIT {
     @Test
     void returnsMaximumFiveResults() {
         List<SearchResult> results = vectorSearchService.vectorSearch(
-                "Stickman's adventures", chunks
+                "Stickman's adventures"
         );
 
         assertEquals(5, results.size());
@@ -155,7 +192,7 @@ class VectorSearchServiceIT {
     @Test
     void returnsValidSimilarityScores() {
         List<SearchResult> results = vectorSearchService.vectorSearch(
-                "Growing vegetables", chunks
+                "Growing vegetables"
         );
 
         assertFalse(results.isEmpty());
