@@ -5,14 +5,18 @@ import org.stickman.connection.RedisConnection;
 import org.stickman.connection.MongoConnection;
 import org.stickman.cache.CacheService;
 import org.stickman.document.ImportCoordinator;
+import org.stickman.document.DocumentRepository;
+import org.stickman.document.DocumentChunkTransactionService;
+import org.stickman.document.FileImportService;
 import org.stickman.tracking.StatisticsService;
 import org.stickman.tracking.SearchHistoryService;
-import org.stickman.mock.MockImportService;
 import org.stickman.mock.MockFullTextSearchService;
 import org.stickman.search.SearchCoordinator;
 import org.stickman.search.VectorSearchService;
 import org.stickman.chunking.ChunkRepository;
+import org.stickman.chunking.ChunkService;
 import org.stickman.embedding.EmbeddingService;
+import org.stickman.embedding.ChunkEmbeddingService;
 
 /**
  * Entry point of the application.
@@ -38,11 +42,38 @@ public class Main {
             SearchHistoryService searchHistoryService =
                     new SearchHistoryService(redis.getClient());
 
+            DocumentRepository documentRepository =
+                    new DocumentRepository(mongo.getDatabase());
+
             ChunkRepository chunkRepository =
                     new ChunkRepository(mongo.getDatabase());
 
             EmbeddingService embeddingService =
                     new EmbeddingService();
+
+            ChunkService chunkService =
+                    new ChunkService();
+
+            ChunkEmbeddingService chunkEmbeddingService =
+                    new ChunkEmbeddingService(
+                            chunkService,
+                            embeddingService
+                    );
+
+            DocumentChunkTransactionService transactionService =
+                    new DocumentChunkTransactionService(
+                            mongo,
+                            documentRepository,
+                            chunkRepository,
+                            chunkEmbeddingService
+                    );
+
+            FileImportService importService =
+                    new FileImportService(
+                            documentRepository,
+                            chunkRepository,
+                            transactionService
+                    );
 
             VectorSearchService vectorSearchService =
                     new VectorSearchService(
@@ -50,10 +81,7 @@ public class Main {
                             chunkRepository
                     );
 
-            // Temporary services until the actual implementations are integrated.
-            MockImportService importService =
-                    new MockImportService();
-
+            // Temporary full-text service until the actual implementation is integrated.
             MockFullTextSearchService fullTextSearchService =
                     new MockFullTextSearchService();
 
