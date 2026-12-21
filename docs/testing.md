@@ -61,8 +61,31 @@ test data cleanup.
 
 ### Redis
 
-Detailed cache, statistics and search history verification
-will be documented following final integration.
+| Component | Integration Tests | Status |
+|---|---:|---|
+| RedisConnection | 3 | Passed |
+| CacheService | 6 | Passed |
+| StatisticsService | 6 | Passed |
+| SearchHistoryService | 5 | Passed |
+| SearchCoordinator | 15 | Passed |
+| **Total** | **35** | **35 passed** |
+
+Test coverage includes:
+
+- Redis connectivity, data storage and TTL expiration.
+- Cache hits, misses, invalidation and serialization.
+- Separate cache entries for different search types.
+- Search counters and cache hit rate calculation.
+- Search history ordering and retention limits.
+- Invalid search input and empty search results.
+- Recovery from corrupted cached data.
+- Continued search execution during Redis failures.
+
+These tests use a local Redis instance and simulated
+search services where applicable.
+
+Run tests against a development environment, as cache
+invalidation tests remove existing cached search results.
 
 ## End-to-End Verification
 
