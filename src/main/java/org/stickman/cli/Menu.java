@@ -10,7 +10,6 @@ import org.stickman.search.SearchCoordinator;
 import org.stickman.tracking.SearchHistoryService;
 import org.stickman.tracking.StatisticsService;
 import redis.clients.jedis.exceptions.JedisException;
-import com.mongodb.MongoException;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
