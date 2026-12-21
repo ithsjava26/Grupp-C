@@ -35,13 +35,22 @@ public class DocumentChunkTransactionService {
     }
 
     /**
-     * Generates embeddings and atomically saves a new document
-     * together with its chunks.
+     * Saves a new document and its chunks atomically.
      *
      * @param document document to import
      * @return ID of the saved document
      */
     public String saveNewDocument(DocumentModel document) {
+        return saveNewDocumentWithResult(document).documentId();
+    }
+
+    /**
+     * Atomically saves a document and its embedded chunks.
+     *
+     * @param document document to import
+     * @return document ID and number of stored chunks
+     */
+    public DocumentChunkResult saveNewDocumentWithResult(DocumentModel document) {
 
         Objects.requireNonNull(
                 document,
@@ -52,13 +61,16 @@ public class DocumentChunkTransactionService {
         ObjectId objectId = new ObjectId();
         String documentId = objectId.toHexString();
 
-        // Generate all embeddings before starting the transaction.
+        // Generate embeddings before starting the transaction.
         List<Chunk> chunks =
                 chunkEmbeddingService.generateChunkEmbeddings(
                         documentId,
                         document.getFileName(),
                         document.getContent()
                 );
+
+        // Associate the stored chunks with the document content hash.
+        document.setChunksContentHash(document.getHash());
 
         try (ClientSession session =
                      connection.getClient().startSession()) {
@@ -79,7 +91,11 @@ public class DocumentChunkTransactionService {
 
                 session.commitTransaction();
 
-                return documentId;
+                // Report chunks only after a successful commit.
+                return new DocumentChunkResult(
+                        documentId,
+                        chunks.size()
+                );
 
             } catch (RuntimeException e) {
 
@@ -100,26 +116,28 @@ public class DocumentChunkTransactionService {
      * Atomically updates an existing document and its chunks.
      *
      * @param document document containing updated content
-     * @throws IllegalArgumentException if the document ID is invalid
-     * @throws IllegalStateException if the document cannot be updated
      */
     public void updateExistingDocument(DocumentModel document) {
+        updateExistingDocumentWithResult(document);
+    }
 
-        Objects.requireNonNull(
-                document,
-                "Document cannot be null"
-        );
+    /**
+     * Atomically updates a document and replaces its chunks.
+     *
+     * @param document document containing updated content
+     * @return document ID and number of stored replacement chunks
+     */
+    public DocumentChunkResult updateExistingDocumentWithResult(DocumentModel document) {
+
+        Objects.requireNonNull(document, "Document cannot be null");
 
         String documentId = document.getId();
 
-        if (documentId == null ||
-                !ObjectId.isValid(documentId)) {
-            throw new IllegalArgumentException(
-                    "Invalid document ID"
-            );
+        if (documentId == null || !ObjectId.isValid(documentId)) {
+            throw new IllegalArgumentException("Invalid document ID");
         }
 
-        // Normalize the document ID to lowercase hexadecimal.
+        // Use the canonical document ID for chunk operations.
         documentId = new ObjectId(documentId).toHexString();
 
         // Generate embeddings before starting the transaction.
@@ -130,18 +148,17 @@ public class DocumentChunkTransactionService {
                         document.getContent()
                 );
 
+        // Associate replacement chunks with the updated content hash.
+        document.setChunksContentHash(document.getHash());
+
         try (ClientSession session =
                      connection.getClient().startSession()) {
 
             session.startTransaction();
 
             try {
-                // Update the original document.
                 boolean updated =
-                        documentRepository.update(
-                                session,
-                                document
-                        );
+                        documentRepository.update(session, document);
 
                 if (!updated) {
                     throw new IllegalStateException(
@@ -149,7 +166,6 @@ public class DocumentChunkTransactionService {
                     );
                 }
 
-                // Replace chunks within the same transaction.
                 chunkRepository.replaceByDocumentId(
                         session,
                         documentId,
@@ -158,8 +174,12 @@ public class DocumentChunkTransactionService {
 
                 session.commitTransaction();
 
-            } catch (RuntimeException e) {
+                return new DocumentChunkResult(
+                        documentId,
+                        chunks.size()
+                );
 
+            } catch (RuntimeException e) {
                 if (session.hasActiveTransaction()) {
                     try {
                         session.abortTransaction();

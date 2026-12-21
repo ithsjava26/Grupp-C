@@ -10,6 +10,7 @@ import org.stickman.search.SearchCoordinator;
 import org.stickman.tracking.SearchHistoryService;
 import org.stickman.tracking.StatisticsService;
 import redis.clients.jedis.exceptions.JedisException;
+import com.mongodb.MongoException;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -270,7 +271,7 @@ public class Menu {
 
         } catch (IllegalArgumentException e) {
             IO.println("Invalid search: " + e.getMessage());
-        } catch (IllegalStateException | JedisException e) {
+        } catch (IllegalStateException | JedisException | MongoException e) {
             IO.println("Search failed: " + e.getMessage());
         }
     }

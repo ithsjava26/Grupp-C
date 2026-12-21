@@ -554,4 +554,206 @@ class ChunkRepositoryTest {
         }
     }
 
+    /**
+     * Verifies that chunks without a chunk index are skipped.
+     */
+    @Test
+    void shouldSkipChunkWithMissingChunkIndex() {
+
+        String documentId = UUID.randomUUID().toString();
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            ChunkRepository repository =
+                    new ChunkRepository(connection.getDatabase());
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase().getCollection("chunks");
+
+            try {
+                repository.saveAll(List.of(
+                        new Chunk(
+                                documentId,
+                                "valid.txt",
+                                0,
+                                "Valid chunk",
+                                List.of(0.1, 0.2),
+                                "embeddinggemma"
+                        )
+                ));
+
+                // Insert a malformed document without chunkIndex.
+                collection.insertOne(
+                        new Document("documentId", documentId)
+                                .append("fileName", "invalid.txt")
+                                .append("text", "Invalid chunk")
+                                .append("embedding", List.of(0.1, 0.2))
+                                .append("embeddingModel", "embeddinggemma")
+                );
+
+                List<Chunk> found =
+                        repository.findByDocumentId(documentId);
+
+                assertEquals(1, found.size());
+                assertEquals("Valid chunk", found.getFirst().text());
+
+            } finally {
+                collection.deleteMany(
+                        Filters.eq("documentId", documentId)
+                );
+            }
+        }
+    }
+
+    /**
+     * Verifies that chunks with invalid field types are skipped.
+     */
+    @Test
+    void shouldSkipChunkWithInvalidFieldType() {
+
+        String documentId = UUID.randomUUID().toString();
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            ChunkRepository repository =
+                    new ChunkRepository(connection.getDatabase());
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase().getCollection("chunks");
+
+            try {
+                collection.insertOne(
+                        new Document("documentId", documentId)
+                                .append("fileName", "invalid.txt")
+                                .append("chunkIndex", "not-a-number")
+                                .append("text", "Invalid chunk")
+                                .append("embedding", List.of(0.1, 0.2))
+                                .append("embeddingModel", "embeddinggemma")
+                );
+
+                assertDoesNotThrow(
+                        () -> repository.findByDocumentId(documentId)
+                );
+
+                assertTrue(
+                        repository.findByDocumentId(documentId).isEmpty()
+                );
+
+            } finally {
+                collection.deleteMany(
+                        Filters.eq("documentId", documentId)
+                );
+            }
+        }
+    }
+
+    /**
+     * Verifies that chunks with invalid embeddings are skipped.
+     */
+    @Test
+    void shouldSkipChunkWithInvalidEmbedding() {
+
+        String documentId = UUID.randomUUID().toString();
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            ChunkRepository repository =
+                    new ChunkRepository(connection.getDatabase());
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase().getCollection("chunks");
+
+            try {
+                collection.insertOne(
+                        new Document("documentId", documentId)
+                                .append("fileName", "invalid.txt")
+                                .append("chunkIndex", 0)
+                                .append("text", "Invalid embedding")
+                                .append("embedding", List.of("invalid", "values"))
+                                .append("embeddingModel", "embeddinggemma")
+                );
+
+                List<Chunk> found =
+                        repository.findByDocumentId(documentId);
+
+                assertTrue(found.isEmpty());
+
+            } finally {
+                collection.deleteMany(
+                        Filters.eq("documentId", documentId)
+                );
+            }
+        }
+    }
+
+    /**
+     * Verifies that findAll skips malformed documents
+     * while returning valid chunks.
+     */
+    @Test
+    void shouldContinueReadingValidChunksAfterMalformedDocument() {
+
+        String documentId = UUID.randomUUID().toString();
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            ChunkRepository repository =
+                    new ChunkRepository(connection.getDatabase());
+
+            MongoCollection<Document> collection =
+                    connection.getDatabase().getCollection("chunks");
+
+            try {
+                repository.saveAll(List.of(
+                        new Chunk(
+                                documentId,
+                                "test.txt",
+                                0,
+                                "Valid chunk A",
+                                List.of(0.1, 0.2),
+                                "embeddinggemma"
+                        )
+                ));
+
+                collection.insertOne(
+                        new Document("documentId", documentId)
+                                .append("fileName", "invalid.txt")
+                                .append("text", "Malformed chunk")
+                );
+
+                repository.saveAll(List.of(
+                        new Chunk(
+                                documentId,
+                                "test.txt",
+                                1,
+                                "Valid chunk B",
+                                List.of(0.3, 0.4),
+                                "embeddinggemma"
+                        )
+                ));
+
+                List<Chunk> matching = repository.findAll()
+                        .stream()
+                        .filter(chunk ->
+                                documentId.equals(chunk.documentId()))
+                        .toList();
+
+                assertEquals(2, matching.size());
+
+                assertTrue(matching.stream().anyMatch(
+                        chunk -> chunk.text().equals("Valid chunk A")
+                ));
+
+                assertTrue(matching.stream().anyMatch(
+                        chunk -> chunk.text().equals("Valid chunk B")
+                ));
+
+            } finally {
+                collection.deleteMany(
+                        Filters.eq("documentId", documentId)
+                );
+            }
+        }
+    }
+
 }
