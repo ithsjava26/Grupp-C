@@ -108,7 +108,11 @@ public class ChunkRepository {
             List<Chunk> chunks = new ArrayList<>();
 
             for (Document document : collection.find()) {
-                chunks.add(mapChunk(document));
+                Chunk chunk = mapChunk(document);
+
+                if (chunk != null) {
+                    chunks.add(chunk);
+                }
             }
 
             return chunks;
@@ -138,10 +142,13 @@ public class ChunkRepository {
             List<Chunk> chunks = new ArrayList<>();
 
             for (Document document : collection.find(
-                    Filters.eq("documentId", documentId)
-            ).sort(new Document("chunkIndex", 1))) {
+                    Filters.eq("documentId", documentId))
+                    .sort(new Document("chunkIndex", 1))) {
 
-                chunks.add(mapChunk(document));
+                    Chunk chunk = mapChunk(document);
+                    if (chunk != null) {
+                    chunks.add(chunk);
+                    }
             }
 
             return chunks;
@@ -171,31 +178,68 @@ public class ChunkRepository {
     }
 
     /**
-     * Converts a MongoDB document into a Chunk.
+     * Maps a MongoDB document to a Chunk.
+     * Returns null if required fields are missing or invalid.
+     *
+     * @param document MongoDB document to map
+     * @return mapped Chunk, or null if invalid
      */
     private Chunk mapChunk(Document document) {
 
+        Object documentId = document.get("documentId");
+        Object fileName = document.get("fileName");
+        Object chunkIndex = document.get("chunkIndex");
+        Object text = document.get("text");
+        Object embedding = document.get("embedding");
+        Object embeddingModel = document.get("embeddingModel");
+
+        // Validate required fields and their types.
+        if (!(documentId instanceof String id) || id.isBlank()
+                || !(fileName instanceof String name)
+                || !(chunkIndex instanceof Integer index)
+                || index < 0
+                || !(text instanceof String content) || content.isBlank()
+                || !(embeddingModel instanceof String model) || model.isBlank()
+                || !(embedding instanceof List<?> values)
+                || values.isEmpty()) {
+
+            return null;
+        }
+
+        // Validate all embedding values.
+        for (Object value : values) {
+            if (!(value instanceof Double number)
+                    || !Double.isFinite(number)) {
+                return null;
+            }
+        }
+
+        List<Double> vector = values.stream()
+                .map(value -> (Double) value)
+                .toList();
+
         return new Chunk(
-                document.getString("documentId"),
-                document.getString("fileName"),
-                document.getInteger("chunkIndex"),
-                document.getString("text"),
-                document.getList("embedding", Double.class),
-                document.getString("embeddingModel")
+                id,
+                name,
+                index,
+                content,
+                vector,
+                model
         );
     }
 
     /**
-     * Replaces all chunks belonging to a specific document.
-     * @Deprecated Since MongoDB operations are not thread-safe, this method should not be used.
-     * Instead, use replaceByDocumentId(ClientSession session, String documentId, List<Chunk> newChunks).
+     * Replaces document chunks without a MongoDB transaction.
+     *
+     * @deprecated This method is not atomic. If insertion fails
+     * after deletion, existing chunks may be lost.
+     * Use the session-based replacement method within
+     * an active MongoDB transaction instead.
      *
      * @param documentId ID of the original document
      * @param newChunks replacement chunks
-     * @throws IllegalArgumentException if the input is invalid
-     * @throws IllegalStateException if MongoDB operations fail
      */
-    @Deprecated(since="Implementation of ClientSession")
+    @Deprecated(since = "Transaction support")
     public void replaceByDocumentId(String documentId, List<Chunk> newChunks) {
 
         if (documentId == null || documentId.isBlank()) {
