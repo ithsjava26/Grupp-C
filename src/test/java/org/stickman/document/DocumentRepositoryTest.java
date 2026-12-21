@@ -1,5 +1,6 @@
 package org.stickman.document;
 
+import com.mongodb.client.ClientSession;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.stickman.connection.MongoConnection;
@@ -415,6 +416,65 @@ class DocumentRepositoryTest {
                     IllegalArgumentException.class,
                     () -> repository.update(document)
             );
+        }
+    }
+
+    @Test
+    void shouldRejectNullSessionWhenUpdatingDocument() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(connection.getDatabase());
+
+            DocumentModel document = new DocumentModel();
+
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> repository.update(null, document)
+            );
+        }
+    }
+
+    @Test
+    void shouldRejectNullSessionWhenSavingDocument() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(connection.getDatabase());
+
+            DocumentModel document = new DocumentModel();
+
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> repository.save(null, document)
+            );
+        }
+    }
+
+    @Test
+    void shouldRejectNullDocumentIdWhenSavingWithSession() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository repository =
+                    new DocumentRepository(connection.getDatabase());
+
+            DocumentModel document = new DocumentModel();
+
+            try (ClientSession session =
+                         connection.getClient().startSession()) {
+
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> repository.save(
+                                session,
+                                document,
+                                null
+                        )
+                );
+            }
         }
     }
 

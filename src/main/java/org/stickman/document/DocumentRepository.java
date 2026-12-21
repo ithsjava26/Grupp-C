@@ -1,5 +1,6 @@
 package org.stickman.document;
 
+import com.mongodb.client.ClientSession;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
@@ -12,7 +13,6 @@ import java.util.Date;
  * Repository for managing documents in the MongoDB database.
  * All MongoDB operations are performed through this class.
  */
-
 public class DocumentRepository {
 
     private final MongoCollection<Document> collection;
@@ -50,6 +50,95 @@ public class DocumentRepository {
                 document.getObjectId("_id");
 
         return id.toHexString();
+    }
+
+    /**
+     * Saves a document within an existing MongoDB session.
+     *
+     * @param session active MongoDB session
+     * @param documentModel document to save
+     * @return ID of the saved document
+     */
+    public String save(ClientSession session, DocumentModel documentModel) {
+
+        if (session == null) {
+            throw new IllegalArgumentException(
+                    "Session cannot be null"
+            );
+        }
+
+        if (documentModel == null) {
+            throw new IllegalArgumentException(
+                    "Document cannot be null"
+            );
+        }
+
+        Document document = new Document()
+                .append("fileName", documentModel.getFileName())
+                .append("filePath", documentModel.getFilePath())
+                .append("content", documentModel.getContent())
+                .append("hash", documentModel.getHash());
+
+        if (documentModel.getLastModified() != null) {
+            document.append(
+                    "lastModified",
+                    Date.from(documentModel.getLastModified())
+            );
+        }
+
+        collection.insertOne(session, document);
+
+        ObjectId id = document.getObjectId("_id");
+
+        return id.toHexString();
+    }
+
+    /**
+     * Saves a document with a predefined ID
+     * within an existing MongoDB session.
+     *
+     * @param session active MongoDB session
+     * @param documentModel document to save
+     * @param documentId predefined MongoDB ObjectId
+     * @return ID of the saved document
+     */
+    public String save(ClientSession session, DocumentModel documentModel, ObjectId documentId) {
+
+        if (session == null) {
+            throw new IllegalArgumentException(
+                    "Session cannot be null"
+            );
+        }
+
+        if (documentModel == null) {
+            throw new IllegalArgumentException(
+                    "Document cannot be null"
+            );
+        }
+
+        if (documentId == null) {
+            throw new IllegalArgumentException(
+                    "Document ID cannot be null"
+            );
+        }
+
+        Document document = new Document()
+                .append("_id", documentId)
+                .append("fileName", documentModel.getFileName())
+                .append("filePath", documentModel.getFilePath())
+                .append("content", documentModel.getContent())
+                .append("hash", documentModel.getHash());
+
+        if (documentModel.getLastModified() != null) {
+            document.append(
+                    "lastModified",
+                    Date.from(documentModel.getLastModified())
+            );
+        }
+
+        collection.insertOne(session, document);
+
+        return documentId.toHexString();
     }
 
     /**
@@ -141,6 +230,54 @@ public class DocumentRepository {
                                 updates
                         )
                 );
+
+        return result.getMatchedCount() > 0;
+    }
+
+    /**
+     * Updates a document within an existing MongoDB session.
+     *
+     * @param session active MongoDB session
+     * @param documentModel document to update
+     * @return true if the document was found, otherwise false
+     */
+    public boolean update(ClientSession session, DocumentModel documentModel) {
+
+        if (session == null) {
+            throw new IllegalArgumentException(
+                    "Session cannot be null"
+            );
+        }
+
+        if (documentModel == null ||
+                documentModel.getId() == null ||
+                documentModel.getId().isBlank()) {
+            throw new IllegalArgumentException(
+                    "Document and document ID must be valid"
+            );
+        }
+
+        Document updates = new Document()
+                .append("fileName", documentModel.getFileName())
+                .append("filePath", documentModel.getFilePath())
+                .append("content", documentModel.getContent())
+                .append("hash", documentModel.getHash());
+
+        if (documentModel.getLastModified() != null) {
+            updates.append(
+                    "lastModified",
+                    Date.from(documentModel.getLastModified())
+            );
+        }
+
+        UpdateResult result = collection.updateOne(
+                session,
+                Filters.eq(
+                        "_id",
+                        new ObjectId(documentModel.getId())
+                ),
+                new Document("$set", updates)
+        );
 
         return result.getMatchedCount() > 0;
     }
