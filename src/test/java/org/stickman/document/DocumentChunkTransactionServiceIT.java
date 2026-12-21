@@ -532,4 +532,184 @@ public class DocumentChunkTransactionServiceIT {
         }
     }
 
+    /**
+     * Verifies that a successful transaction returns
+     * the correct document ID and stored chunk count.
+     */
+    @Test
+    void shouldReturnDocumentIdAndChunkCount() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository documentRepository =
+                    new DocumentRepository(connection.getDatabase());
+
+            ChunkRepository chunkRepository =
+                    new ChunkRepository(connection.getDatabase());
+
+            ChunkEmbeddingService chunkEmbeddingService =
+                    new ChunkEmbeddingService(
+                            new ChunkService(),
+                            new EmbeddingService()
+                    );
+
+            DocumentChunkTransactionService service =
+                    new DocumentChunkTransactionService(
+                            connection,
+                            documentRepository,
+                            chunkRepository,
+                            chunkEmbeddingService
+                    );
+
+            String content =
+                    "MongoDB stores documents and their embeddings.";
+
+            DocumentModel document = new DocumentModel(
+                    "chunk-count-test.txt",
+                    "chunk-count-" + UUID.randomUUID() + ".txt",
+                    content,
+                    HashUtil.sha256(content),
+                    Instant.now()
+            );
+
+            String documentId = null;
+
+            try {
+                DocumentChunkResult result =
+                        service.saveNewDocumentWithResult(document);
+
+                documentId = result.documentId();
+
+                List<Chunk> savedChunks =
+                        chunkRepository.findByDocumentId(documentId);
+
+                assertNotNull(
+                        documentRepository.findById(documentId)
+                );
+
+                assertFalse(savedChunks.isEmpty());
+
+                assertEquals(
+                        savedChunks.size(),
+                        result.chunksCreated()
+                );
+
+            } finally {
+                if (documentId != null) {
+                    connection.getDatabase()
+                            .getCollection("chunks")
+                            .deleteMany(
+                                    Filters.eq("documentId", documentId)
+                            );
+
+                    connection.getDatabase()
+                            .getCollection("documents")
+                            .deleteOne(
+                                    Filters.eq(
+                                            "_id",
+                                            new ObjectId(documentId)
+                                    )
+                            );
+                }
+            }
+        }
+    }
+
+    /**
+     * Verifies that updating a document returns
+     * the correct ID and replacement chunk count.
+     */
+    @Test
+    void shouldReturnChunkCountWhenUpdatingDocument() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository documentRepository =
+                    new DocumentRepository(connection.getDatabase());
+
+            ChunkRepository chunkRepository =
+                    new ChunkRepository(connection.getDatabase());
+
+            ChunkEmbeddingService chunkEmbeddingService =
+                    new ChunkEmbeddingService(
+                            new ChunkService(),
+                            new EmbeddingService()
+                    );
+
+            DocumentChunkTransactionService service =
+                    new DocumentChunkTransactionService(
+                            connection,
+                            documentRepository,
+                            chunkRepository,
+                            chunkEmbeddingService
+                    );
+
+            String originalContent = "Original MongoDB content.";
+            String updatedContent = "Updated Redis caching content.";
+
+            DocumentModel document = new DocumentModel(
+                    "update-count-test.txt",
+                    "update-count-" + UUID.randomUUID() + ".txt",
+                    originalContent,
+                    HashUtil.sha256(originalContent),
+                    Instant.now()
+            );
+
+            String documentId = null;
+
+            try {
+                documentId = service.saveNewDocument(document);
+
+                DocumentModel savedDocument =
+                        documentRepository.findById(documentId);
+
+                assertNotNull(savedDocument);
+
+                savedDocument.setContent(updatedContent);
+                savedDocument.setHash(
+                        HashUtil.sha256(updatedContent)
+                );
+
+                DocumentChunkResult result =
+                        service.updateExistingDocumentWithResult(
+                                savedDocument
+                        );
+
+                List<Chunk> storedChunks =
+                        chunkRepository.findByDocumentId(documentId);
+
+                assertEquals(documentId, result.documentId());
+                assertFalse(storedChunks.isEmpty());
+                assertEquals(
+                        storedChunks.size(),
+                        result.chunksCreated()
+                );
+
+                assertEquals(
+                        updatedContent,
+                        documentRepository.findById(documentId)
+                                .getContent()
+                );
+
+            } finally {
+                if (documentId != null) {
+                    connection.getDatabase()
+                            .getCollection("chunks")
+                            .deleteMany(
+                                    Filters.eq("documentId", documentId)
+                            );
+
+                    connection.getDatabase()
+                            .getCollection("documents")
+                            .deleteOne(
+                                    Filters.eq(
+                                            "_id",
+                                            new ObjectId(documentId)
+                                    )
+                            );
+                }
+            }
+        }
+    }
+
 }
