@@ -97,7 +97,7 @@ public class FullTextSearchService {
     }
 
     /**
-     * Creates a short text excerpt around the search term.
+     * Creates a short text excerpt around a matching search term.
      *
      * @param content full document content
      * @param query search query
@@ -116,9 +116,27 @@ public class FullTextSearchService {
         }
 
         String lowerContent = content.toLowerCase(Locale.ROOT);
-        String lowerQuery = query.toLowerCase(Locale.ROOT);
+        String lowerQuery = query.toLowerCase(Locale.ROOT).strip();
 
+        // First, try to find the complete search phrase.
         int matchIndex = lowerContent.indexOf(lowerQuery);
+
+        // If the phrase is absent, find the earliest matching search word.
+        if (matchIndex < 0) {
+            for (String word : lowerQuery.split("\\s+")) {
+
+                if (word.isBlank()) {
+                    continue;
+                }
+
+                int wordIndex = lowerContent.indexOf(word);
+
+                if (wordIndex >= 0 &&
+                        (matchIndex < 0 || wordIndex < matchIndex)) {
+                    matchIndex = wordIndex;
+                }
+            }
+        }
 
         int start = 0;
 

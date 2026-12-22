@@ -367,4 +367,69 @@ class FullTextSearchServiceTest {
         }
     }
 
+    /**
+     * Verifies that snippets contain a matching word
+     * when search terms are separated in the document.
+     */
+    @Test
+    void shouldCreateSnippetForMultipleSearchTerms() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            String databaseName =
+                    "fulltext_test_" +
+                            UUID.randomUUID().toString().replace("-", "");
+
+            MongoDatabase database =
+                    connection.getClient().getDatabase(databaseName);
+
+            try {
+                DocumentRepository repository =
+                        new DocumentRepository(database);
+
+                FullTextSearchService service =
+                        new FullTextSearchService(database);
+
+                String content =
+                        "This is introductory text. ".repeat(20)
+                                + "MongoDB supports reliable transactions across collections. "
+                                + "Additional documentation follows. ".repeat(20);
+
+                DocumentModel document = new DocumentModel(
+                        "multiple-terms.txt",
+                        "multiple-terms-" + UUID.randomUUID() + ".txt",
+                        content,
+                        HashUtil.sha256(content),
+                        Instant.now()
+                );
+
+                String documentId = repository.save(document);
+
+                List<SearchResult> results =
+                        service.fullTextSearch("MongoDB transactions");
+
+                assertEquals(1, results.size());
+
+                SearchResult result = results.getFirst();
+
+                assertEquals(documentId, result.documentId());
+
+                assertTrue(
+                        result.text().contains("MongoDB")
+                );
+
+                assertTrue(
+                        result.text().length() <= 206
+                );
+
+                assertTrue(
+                        result.text().length() < content.length()
+                );
+
+            } finally {
+                database.drop();
+            }
+        }
+    }
+
 }
