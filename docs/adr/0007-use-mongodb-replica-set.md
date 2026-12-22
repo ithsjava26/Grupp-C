@@ -17,6 +17,7 @@ atomic transactions across collections.
 ## Consequences
 
 - Document and chunk changes can be committed atomically.
+- Document and chunk operations participate in the same MongoDB transaction through a shared `ClientSession`, preventing partially committed imports and updates.
 - Failed transactions can be rolled back.
 - Replica set initialization is required.
 - A single-node replica set does not provide high availability.
