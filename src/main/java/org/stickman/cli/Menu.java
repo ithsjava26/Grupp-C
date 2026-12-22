@@ -299,18 +299,24 @@ public class Menu {
     }
 
     /**
-     * Displays the available menu options
+     * Displays the main menu with the official Stickman mascot
      * and prompts the user to select an action.
      */
     public void showMenu() {
-        IO.println("\n=== STICKMAN ===");
-        IO.println("1. Import file");
-        IO.println("2. Import directory");
-        IO.println("3. Full-text search");
-        IO.println("4. Vector search");
-        IO.println("5. Search history");
-        IO.println("6. Statistics");
-        IO.println("0. Exit");
+        IO.println("");
+        IO.println("+------------------------------------------------+");
+        IO.println("|     .-\"\"\"\"-.     S T I C K M A N               |");
+        IO.println("|    /  o  o  \\    Document Search Engine        |");
+        IO.println("|   |    ^     |                                 |");
+        IO.println("|   |  \\___/   |   [1] Import file               |");
+        IO.println("|    \\________/    [2] Import directory          |");
+        IO.println("|      /| |\\                                     |");
+        IO.println("|     / | | \\      [3] Full-text search          |");
+        IO.println("|       / \\        [4] Vector search             |");
+        IO.println("|      /   \\                                     |");
+        IO.println("|                  [5] Search history            |");
+        IO.println("|                  [6] Statistics     [0] Exit   |");
+        IO.println("+------------------------------------------------+");
         IO.print("Select an option: ");
     }
 }
