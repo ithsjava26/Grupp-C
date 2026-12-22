@@ -14,10 +14,13 @@ import java.util.function.Supplier;
 /**
  * Performs semantic vector search by comparing query embeddings
  * with document chunk embeddings using cosine similarity.
+ * Filters results below a minimum similarity threshold and
+ * returns up to five highest-ranking results.
  */
 public class VectorSearchService {
 
     private static final int MAX_RESULTS = 5;
+    private static final double MIN_SIMILARITY_SCORE = 0.28;
     private final EmbeddingService embeddingService;
     private final Supplier<List<Chunk>> chunkSupplier;
 
@@ -103,6 +106,11 @@ public class VectorSearchService {
                 // Calculate semantic similarity
                 double score = CosineSimilarity.calculate(
                         queryEmbedding, chunk.embedding());
+
+                // Skip results below the minimum similarity threshold
+                if (score < MIN_SIMILARITY_SCORE) {
+                    continue;
+                }
 
                 // Construct search result with source metadata and similarity score
                 SearchResult result = new SearchResult(
