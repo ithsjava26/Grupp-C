@@ -22,7 +22,10 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-
+/**
+ * Integration tests for transactional document and chunk
+ * storage, updates, rollback and embedding generation.
+ */
 public class DocumentChunkTransactionServiceIT {
 
     /**
@@ -748,6 +751,76 @@ public class DocumentChunkTransactionServiceIT {
                             );
                 }
             }
+        }
+    }
+
+    /**
+     * Verifies that saving a null document is rejected.
+     */
+    @Test
+    void shouldRejectNullDocument() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository documentRepository =
+                    new DocumentRepository(connection.getDatabase());
+
+            ChunkRepository chunkRepository =
+                    new ChunkRepository(connection.getDatabase());
+
+            ChunkEmbeddingService chunkEmbeddingService =
+                    new ChunkEmbeddingService(
+                            new ChunkService(),
+                            new EmbeddingService()
+                    );
+
+            DocumentChunkTransactionService service =
+                    new DocumentChunkTransactionService(
+                            connection,
+                            documentRepository,
+                            chunkRepository,
+                            chunkEmbeddingService
+                    );
+
+            assertThrows(
+                    NullPointerException.class,
+                    () -> service.saveNewDocument(null)
+            );
+        }
+    }
+
+    /**
+     * Verifies that updating a null document is rejected.
+     */
+    @Test
+    void shouldRejectNullDocumentWhenUpdating() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            DocumentRepository documentRepository =
+                    new DocumentRepository(connection.getDatabase());
+
+            ChunkRepository chunkRepository =
+                    new ChunkRepository(connection.getDatabase());
+
+            ChunkEmbeddingService chunkEmbeddingService =
+                    new ChunkEmbeddingService(
+                            new ChunkService(),
+                            new EmbeddingService()
+                    );
+
+            DocumentChunkTransactionService service =
+                    new DocumentChunkTransactionService(
+                            connection,
+                            documentRepository,
+                            chunkRepository,
+                            chunkEmbeddingService
+                    );
+
+            assertThrows(
+                    NullPointerException.class,
+                    () -> service.updateExistingDocument(null)
+            );
         }
     }
 

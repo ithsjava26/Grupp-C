@@ -13,10 +13,10 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Tests MongoDB storage and retrieval of document chunks,
- * including filtering and validation.
+ * Integration tests for MongoDB chunk storage, retrieval,
+ * replacement and validation of stored documents.
  */
-class ChunkRepositoryTest {
+class ChunkRepositoryIT {
 
     @Test
     void shouldSaveMultipleChunks() {
