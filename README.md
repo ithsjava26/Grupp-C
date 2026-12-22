@@ -23,8 +23,11 @@ Developed as a group project at IT-Högskolan.
 - Duplicate detection and document updates.
 - Full-text and semantic vector search.
 - Multilingual retrieval in Swedish and English.
-- Redis caching with TTL, search statistics and history.
+- Similarity threshold filtering.
+- Redis caching with TTL and automatic invalidation.
+- Search statistics and reusable search history.
 - Atomic document and chunk storage.
+- Interactive CLI with execution times and error handling.
 
 ## Technology Stack
 
@@ -48,57 +51,79 @@ the following command from the project root:
 docker compose up -d
 ```
 
-MongoDB, Redis and Ollama are configured automatically.
-EmbeddingGemma is downloaded during initial startup.
-
-Verify that the services and embedding model are ready:
+Verify service status and model availability:
 
 ```bash
 docker compose ps -a
 docker compose exec ollama ollama list
 ```
 
-Wait until `ollama-init` has exited successfully
-before running the application.
+Wait until MongoDB and Ollama are healthy, Redis is running
+and `ollama-init` has exited successfully.
 
 ### Run the Application
 
-CLI execution instructions will be added after final integration.
+1. Open the project in IntelliJ IDEA.
+2. Select JDK 27 as the project SDK.
+3. Load the Maven dependencies.
+4. Run `src/main/java/org/stickman/Main.java`.
+
+### Main Menu
+
+| Option | Action |
+|---|---|
+| 1 | Import file |
+| 2 | Import directory |
+| 3 | Full-text search |
+| 4 | Vector search |
+| 5 | Search history |
+| 6 | Statistics |
+| 0 | Exit |
+
+### Try the Demo
+
+Select option `2` and import:
+
+```text
+demo-data/documents
+```
+
+Try the following searches:
+
+| Search Type | Query |
+|---|---|
+| Full-text | Saturn |
+| Full-text | machine learning |
+| Vector | A former jail located on an island |
+| Vector | Vilken planet har stora ringar? |
+| Vector | Insects that produce honey |
+
+Repeat the same search within five minutes to demonstrate
+Redis caching.
+
+See [Demo Queries](demo-data/demo-queries.md) for more examples.
 
 ### Stop the Services
+
+Exit the application using option `0`, then run:
 
 ```bash
 docker compose down
 ```
 
-Persistent data is preserved between container restarts.
-Avoid using `docker compose down -v` unless you intend
-to remove stored data.
-
-## Configuration
-
-| Service | Host | Port |
-|---|---|---:|
-| MongoDB | localhost | 27017 |
-| Redis | localhost | 6380 |
-| Ollama | localhost | 11434 |
-
-MongoDB connection string:
-
-```text
-mongodb://localhost:27017/?replicaSet=rs0&directConnection=true
-```
-
-Default embedding model: `embeddinggemma`
+Persistent data is preserved. Avoid using `docker compose down -v`
+unless a complete environment reset is intended.
 
 ## Testing
+
+Start the required Docker Compose services before running tests:
 
 ```bash
 mvn clean test
 ```
 
-See [Testing and Verification](docs/testing.md) for
-integration tests and test coverage.
+See [Testing and Verification](docs/testing.md) for integration
+tests, test coverage and end-to-end verification.
 
 ## Documentation
 
@@ -113,7 +138,3 @@ integration tests and test coverage.
 - Nanga – MongoDB, document import and full-text search.
 - Laura – Embedding generation, chunking and vector search.
 - Per – Redis, caching and CLI integration.
-
-## Project Status
-
-Final integration and end-to-end verification are ongoing.
