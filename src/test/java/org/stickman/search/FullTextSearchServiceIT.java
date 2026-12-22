@@ -15,9 +15,10 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Integration tests for MongoDB full-text search.
+ * Integration tests for MongoDB full-text search,
+ * including relevance scoring and text snippets.
  */
-class FullTextSearchServiceTest {
+class FullTextSearchServiceIT {
 
     /**
      * Verifies that full-text search finds a document

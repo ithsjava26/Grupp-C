@@ -1,52 +1,37 @@
 package org.stickman.document;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.stickman.model.ImportResult;
-import org.stickman.connection.MongoConnection;
 import org.stickman.chunking.ChunkRepository;
-import org.stickman.chunking.ChunkService;
-import org.stickman.embedding.ChunkEmbeddingService;
-import org.stickman.embedding.EmbeddingService;
+import org.stickman.model.ImportResult;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 /**
- * Tests file importing, including supported formats,
- * missing files, empty files and invalid file types.
+ * Unit tests for file import validation,
+ * supported formats and invalid paths.
  */
 class FileImportServiceTest {
 
-    /**
-     * Creates a file import service for validation tests.
-     */
-    private FileImportService createFileImportService(
-            MongoConnection connection) {
+    private DocumentRepository documentRepository;
+    private ChunkRepository chunkRepository;
+    private DocumentChunkTransactionService transactionService;
+    private FileImportService service;
 
-        DocumentRepository documentRepository =
-                new DocumentRepository(connection.getDatabase());
+    @BeforeEach
+    void setUp() {
 
-        ChunkRepository chunkRepository =
-                new ChunkRepository(connection.getDatabase());
+        documentRepository = mock(DocumentRepository.class);
+        chunkRepository = mock(ChunkRepository.class);
+        transactionService = mock(DocumentChunkTransactionService.class);
 
-        ChunkEmbeddingService chunkEmbeddingService =
-                new ChunkEmbeddingService(
-                        new ChunkService(),
-                        new EmbeddingService()
-                );
-
-        DocumentChunkTransactionService transactionService =
-                new DocumentChunkTransactionService(
-                        connection,
-                        documentRepository,
-                        chunkRepository,
-                        chunkEmbeddingService
-                );
-
-        return new FileImportService(
+        service = new FileImportService(
                 documentRepository,
                 chunkRepository,
                 transactionService
@@ -54,182 +39,157 @@ class FileImportServiceTest {
     }
 
     @Test
-    void shouldThrowExceptionWhenFileDoesNotExist() {
+    void shouldThrowExceptionWhenFileDoesNotExist(
+            @TempDir Path tempDir) {
 
-        try (MongoConnection connection =
-                     new MongoConnection()) {
+        Path missingFile = tempDir.resolve("missing-file.txt");
 
-            FileImportService fileImportService =
-                    createFileImportService(connection);
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.importFile(missingFile)
+        );
 
-            Path path =
-                    Path.of("missing-file.txt");
-
-            assertThrows(
-                    IllegalArgumentException.class,
-                    () -> fileImportService.importFile(path)
-            );
-        }
+        verifyNoInteractions(
+                documentRepository,
+                chunkRepository,
+                transactionService
+        );
     }
 
     @Test
-    void shouldThrowExceptionForEmptyFile() throws IOException {
+    void shouldThrowExceptionForEmptyFile(
+            @TempDir Path tempDir) throws IOException {
 
-        try (MongoConnection connection =
-                     new MongoConnection()) {
+        Path emptyFile = tempDir.resolve("empty.txt");
+        Files.createFile(emptyFile);
 
-            FileImportService fileImportService =
-                    createFileImportService(connection);
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.importFile(emptyFile)
+        );
 
-            Path tempFile =
-                    Files.createTempFile(
-                            "empty",
-                            ".txt"
-                    );
-
-            try {
-
-                assertThrows(
-                        IllegalArgumentException.class,
-                        () -> fileImportService.importFile(
-                                tempFile
-                        )
-                );
-
-            } finally {
-
-                Files.deleteIfExists(tempFile);
-            }
-        }
+        verifyNoInteractions(
+                documentRepository,
+                chunkRepository,
+                transactionService
+        );
     }
 
     @Test
-    void shouldRejectUnsupportedFileType() throws IOException {
+    void shouldRejectUnsupportedFileType(
+            @TempDir Path tempDir) throws IOException {
 
-        try (MongoConnection connection =
-                     new MongoConnection()) {
+        Path unsupportedFile = tempDir.resolve("image.jpg");
 
-            FileImportService fileImportService =
-                    createFileImportService(connection);
+        Files.writeString(
+                unsupportedFile,
+                "Unsupported file content"
+        );
 
-            Path tempFile =
-                    Files.createTempFile(
-                            "image",
-                            ".jpg"
-                    );
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.importFile(unsupportedFile)
+        );
 
-            Files.writeString(
-                    tempFile,
-                    "Not an image, but wrong extension"
-            );
-
-            try {
-
-                assertThrows(
-                        IllegalArgumentException.class,
-                        () -> fileImportService.importFile(
-                                tempFile
-                        )
-                );
-
-            } finally {
-
-                Files.deleteIfExists(tempFile);
-            }
-        }
+        verifyNoInteractions(
+                documentRepository,
+                chunkRepository,
+                transactionService
+        );
     }
 
     @Test
-    void shouldSkipUnsupportedFiles(@TempDir Path tempDir) throws IOException {
+    void shouldSkipUnsupportedFiles(
+            @TempDir Path tempDir) throws IOException {
 
         Files.writeString(
                 tempDir.resolve("image.jpg"),
                 "Unsupported content"
         );
 
-        try (MongoConnection connection = new MongoConnection()) {
+        ImportResult result = service.importDirectory(tempDir);
 
-            FileImportService service =
-                    createFileImportService(connection);
+        assertEquals(0, result.imported());
+        assertEquals(0, result.updated());
+        assertEquals(1, result.skipped());
+        assertEquals(0, result.failed());
 
-            ImportResult result = service.importDirectory(tempDir);
+        assertTrue(result.errors().isEmpty());
 
-            assertEquals(0, result.imported());
-            assertEquals(0, result.updated());
-            assertEquals(1, result.skipped());
-            assertEquals(0, result.failed());
-
-            assertTrue(result.errors().isEmpty());
-        }
+        verifyNoInteractions(
+                documentRepository,
+                chunkRepository,
+                transactionService
+        );
     }
 
     @Test
     void shouldHandleEmptyDirectory(@TempDir Path tempDir) {
 
-        try (MongoConnection connection = new MongoConnection()) {
+        ImportResult result = service.importDirectory(tempDir);
 
-            FileImportService service =
-                    createFileImportService(connection);
+        assertEquals(0, result.imported());
+        assertEquals(0, result.updated());
+        assertEquals(0, result.skipped());
+        assertEquals(0, result.failed());
+        assertEquals(0, result.chunksCreated());
 
-            ImportResult result = service.importDirectory(tempDir);
+        assertTrue(result.errors().isEmpty());
 
-            assertEquals(0, result.imported());
-            assertEquals(0, result.updated());
-            assertEquals(0, result.skipped());
-            assertEquals(0, result.failed());
-            assertEquals(0, result.chunksCreated());
-
-            assertTrue(result.errors().isEmpty());
-        }
+        verifyNoInteractions(
+                documentRepository,
+                chunkRepository,
+                transactionService
+        );
     }
 
     @Test
     void shouldRejectInvalidDirectory(@TempDir Path tempDir) {
 
-        try (MongoConnection connection = new MongoConnection()) {
+        Path invalidDirectory = tempDir.resolve("missing");
 
-            FileImportService service =
-                    createFileImportService(connection);
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.importDirectory(invalidDirectory)
+        );
 
-            Path invalidDirectory = tempDir.resolve("missing");
-
-            assertThrows(
-                    IllegalArgumentException.class,
-                    () -> service.importDirectory(invalidDirectory)
-            );
-        }
+        verifyNoInteractions(
+                documentRepository,
+                chunkRepository,
+                transactionService
+        );
     }
 
     @Test
     void shouldRejectInvalidImportPath(@TempDir Path tempDir) {
 
-        try (MongoConnection connection = new MongoConnection()) {
+        Path missingPath = tempDir.resolve("missing.txt");
 
-            FileImportService service =
-                    createFileImportService(connection);
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.importPath(missingPath)
+        );
 
-            Path missingPath = tempDir.resolve("missing.txt");
-
-            assertThrows(
-                    IllegalArgumentException.class,
-                    () -> service.importPath(missingPath)
-            );
-        }
+        verifyNoInteractions(
+                documentRepository,
+                chunkRepository,
+                transactionService
+        );
     }
 
     @Test
     void shouldRejectNullImportPath() {
 
-        try (MongoConnection connection = new MongoConnection()) {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.importPath(null)
+        );
 
-            FileImportService service =
-                    createFileImportService(connection);
-
-            assertThrows(
-                    IllegalArgumentException.class,
-                    () -> service.importPath(null)
-            );
-        }
+        verifyNoInteractions(
+                documentRepository,
+                chunkRepository,
+                transactionService
+        );
     }
 
 }

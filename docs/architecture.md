@@ -152,9 +152,9 @@ and similarity threshold selection.
 | fileName | Source filename |
 | filePath | Normalized source file location |
 | content | Original document content |
-| hash | Content hash for change detection |
+| hash | SHA-256 hash for change and duplicate detection |
 | lastModified | File modification timestamp |
-| chunksContentHash | Content hash associated with stored chunks |
+| chunksContentHash | Content hash used to detect outdated chunks |
 
 ### Chunk
 
