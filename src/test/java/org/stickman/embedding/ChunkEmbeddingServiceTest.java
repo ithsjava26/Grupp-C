@@ -147,10 +147,10 @@ class ChunkEmbeddingServiceTest {
         );
 
         for (Chunk chunk : chunks) {
-            List<Double> expectedEmbedding =
+            float[] expectedEmbedding =
                     new FakeEmbeddingService().generateEmbedding(chunk.text());
 
-            assertEquals(expectedEmbedding, chunk.embedding());
+            assertArrayEquals(expectedEmbedding, chunk.embedding());
         }
     }
 
@@ -171,7 +171,7 @@ class ChunkEmbeddingServiceTest {
     void shouldPropagateEmbeddingFailure() {
         EmbeddingService failingService = new FakeEmbeddingService() {
             @Override
-            public List<Double> generateEmbedding(String text) {
+            public float[] generateEmbedding(String text) {
                 throw new IllegalStateException("Embedding generation failed.");
             }
         };
@@ -192,7 +192,7 @@ class ChunkEmbeddingServiceTest {
 
         EmbeddingService failingService = new FakeEmbeddingService() {
             @Override
-            public List<Double> generateEmbedding(String text) {
+            public float[] generateEmbedding(String text) {
                 calls[0]++;
 
                 if (calls[0] == 2) {
@@ -229,12 +229,12 @@ class ChunkEmbeddingServiceTest {
     private static class FakeEmbeddingService extends EmbeddingService {
 
         @Override
-        public List<Double> generateEmbedding(String text) {
-            return List.of(
-                    (double) text.length(),
-                    (double) text.hashCode(),
-                    1.0
-            );
+        public float[] generateEmbedding(String text) {
+            return new float[]{
+                    (float) text.length(),
+                    (float) text.hashCode(),
+                    1.0f
+            };
         }
 
         @Override

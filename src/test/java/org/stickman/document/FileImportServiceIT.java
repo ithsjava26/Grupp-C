@@ -118,8 +118,9 @@ class FileImportServiceIT {
                         chunk -> documentId.equals(chunk.documentId())
                 ));
 
-                assertTrue(chunks.stream().noneMatch(
-                        chunk -> chunk.embedding().isEmpty()
+                assertTrue(chunks.stream().allMatch(
+                        chunk -> chunk.embedding() != null
+                                && chunk.embedding().length > 0
                 ));
 
             } finally {
@@ -803,11 +804,20 @@ class FileImportServiceIT {
                 List<Chunk> restoredChunks =
                         chunkRepository.findByDocumentId(documentId);
 
-                assertEquals(
-                        originalChunks,
-                        restoredChunks
-                );
+                assertEquals(originalChunks.size(), restoredChunks.size());
 
+                for (int i = 0; i < originalChunks.size(); i++) {
+                    Chunk originalChunk = originalChunks.get(i);
+                    Chunk restoredChunk = restoredChunks.get(i);
+
+                    assertEquals(originalChunk.documentId(), restoredChunk.documentId());
+                    assertEquals(originalChunk.fileName(), restoredChunk.fileName());
+                    assertEquals(originalChunk.chunkIndex(), restoredChunk.chunkIndex());
+                    assertEquals(originalChunk.text(), restoredChunk.text());
+                    assertEquals(originalChunk.embeddingModel(), restoredChunk.embeddingModel());
+
+                    assertArrayEquals(originalChunk.embedding(), restoredChunk.embedding());
+                }
                 assertTrue(
                         restoredChunks.stream().noneMatch(
                                 chunk -> chunk.text()

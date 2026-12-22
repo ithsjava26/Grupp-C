@@ -53,7 +53,7 @@ class ChunkEmbeddingServiceIT {
             assertEquals("stickman-escape.txt", chunk.fileName());
             assertEquals(i, chunk.chunkIndex());
             assertEquals("embeddinggemma", chunk.embeddingModel());
-            assertEquals(768, chunk.embedding().size());
+            assertEquals(768, chunk.embedding().length);
         }
     }
 
@@ -69,11 +69,11 @@ class ChunkEmbeddingServiceIT {
         assertFalse(chunks.isEmpty());
 
         for (Chunk chunk : chunks) {
-            assertFalse(chunk.embedding().isEmpty());
+            assertNotNull(chunk.embedding());
+            assertTrue(chunk.embedding().length > 0);
 
-            for (Double value : chunk.embedding()) {
-                assertNotNull(value);
-                assertTrue(Double.isFinite(value));
+            for (float value : chunk.embedding()) {
+                assertTrue(Float.isFinite(value));
             }
         }
     }
@@ -93,7 +93,7 @@ class ChunkEmbeddingServiceIT {
         assertTrue(chunks.size() > 1);
 
         for (Chunk chunk : chunks) {
-            assertEquals(768, chunk.embedding().size());
+            assertEquals(768, chunk.embedding().length);
         }
     }
 

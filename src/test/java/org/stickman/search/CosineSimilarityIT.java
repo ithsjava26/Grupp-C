@@ -3,8 +3,6 @@ package org.stickman.search;
 import org.junit.jupiter.api.Test;
 import org.stickman.embedding.EmbeddingService;
 
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -20,7 +18,7 @@ class CosineSimilarityIT {
     // Verify that an embedding compared with itself returns 1
     @Test
     void identicalEmbeddingReturnsOne() {
-        List<Double> embedding = embeddingService.generateEmbedding(
+        float[] embedding = embeddingService.generateEmbedding(
                 "The stickman has escaped from prison again."
         );
 
@@ -31,10 +29,10 @@ class CosineSimilarityIT {
     // Verify that real embeddings produce a valid similarity score
     @Test
     void realEmbeddingsProduceValidScore() {
-        List<Double> a = embeddingService.generateEmbedding(
+        float[] a = embeddingService.generateEmbedding(
                 "The stickman is hiding from the police."
         );
-        List<Double> b = embeddingService.generateEmbedding(
+        float[] b = embeddingService.generateEmbedding(
                 "The fugitive is avoiding the authorities."
         );
 
@@ -47,13 +45,13 @@ class CosineSimilarityIT {
     // Verify that paraphrased English sentences rank above unrelated text
     @Test
     void relatedEnglishTextsScoreHigherThanUnrelatedText() {
-        List<Double> query = embeddingService.generateEmbedding(
+        float[] query = embeddingService.generateEmbedding(
                 "The stickman escaped from prison."
         );
-        List<Double> related = embeddingService.generateEmbedding(
+        float[] related = embeddingService.generateEmbedding(
                 "The prisoner broke out of jail."
         );
-        List<Double> unrelated = embeddingService.generateEmbedding(
+        float[] unrelated = embeddingService.generateEmbedding(
                 "Photosynthesis converts sunlight into chemical energy."
         );
 
@@ -69,13 +67,13 @@ class CosineSimilarityIT {
     // Verify semantic similarity between Swedish sentences
     @Test
     void relatedSwedishTextsScoreHigherThanUnrelatedText() {
-        List<Double> query = embeddingService.generateEmbedding(
+        float[] query = embeddingService.generateEmbedding(
                 "Streckgubben rymde från fängelset."
         );
-        List<Double> related = embeddingService.generateEmbedding(
+        float[] related = embeddingService.generateEmbedding(
                 "Fången lyckades fly från anstalten."
         );
-        List<Double> unrelated = embeddingService.generateEmbedding(
+        float[] unrelated = embeddingService.generateEmbedding(
                 "Växter behöver solljus för fotosyntes."
         );
 
@@ -91,13 +89,13 @@ class CosineSimilarityIT {
     // Verify semantic similarity across English and Swedish
     @Test
     void crossLanguageTextsScoreHigherThanUnrelatedText() {
-        List<Double> query = embeddingService.generateEmbedding(
+        float[] query = embeddingService.generateEmbedding(
                 "The stickman escaped from prison."
         );
-        List<Double> related = embeddingService.generateEmbedding(
+        float[] related = embeddingService.generateEmbedding(
                 "Streckgubben rymde från fängelset."
         );
-        List<Double> unrelated = embeddingService.generateEmbedding(
+        float[] unrelated = embeddingService.generateEmbedding(
                 "Växter behöver solljus för fotosyntes."
         );
 

@@ -1,7 +1,5 @@
 package org.stickman.search;
 
-import java.util.List;
-
 /**
  * Calculates cosine similarity between embedding vectors.
  */
@@ -12,16 +10,16 @@ public final class CosineSimilarity {
     }
 
     public static double calculate(
-            List<Double> vectorA, List<Double> vectorB) {
+            float[] vectorA, float[] vectorB) {
 
         // Validate input
         if (vectorA == null || vectorB == null) {
             throw new IllegalArgumentException("Vectors cannot be null");
         }
-        if (vectorA.isEmpty() || vectorB.isEmpty()) {
+        if (vectorA.length == 0 || vectorB.length == 0) {
             throw new IllegalArgumentException("Vectors cannot be empty.");
         }
-        if (vectorA.size() != vectorB.size()) {
+        if (vectorA.length != vectorB.length) {
             throw new IllegalArgumentException("Vectors must have same dimensions.");
         }
 
@@ -33,15 +31,16 @@ public final class CosineSimilarity {
         double sumSquaresA = 0.0;
         double sumSquaresB = 0.0;
 
-        for (int i = 0; i < vectorA.size(); i++) {
+        for (int i = 0; i < vectorA.length; i++) {
 
-            // Retrieve corresponding vector values
-            Double a = vectorA.get(i);
-            Double b = vectorB.get(i);
+            // Promote float values to double for calculation precision
+            double a = vectorA[i];
+            double b = vectorB[i];
 
-            // Reject null, NaN and infinite values
-            if (a == null || b == null || !Double.isFinite(a) || !Double.isFinite(b)) {
-                throw new IllegalArgumentException("Vectors contain invalid numeric values.");
+            // Reject NaN and infinite values
+            if (!Double.isFinite(a) || !Double.isFinite(b)) {
+                throw new IllegalArgumentException(
+                        "Vectors contain invalid numeric values.");
             }
 
             // Calculate dot product
@@ -51,6 +50,7 @@ public final class CosineSimilarity {
             sumSquaresA += a * a;
             sumSquaresB += b * b;
         }
+
         // Calculate the length of each vector
         double magnitudeA = Math.sqrt(sumSquaresA);
         double magnitudeB = Math.sqrt(sumSquaresB);
@@ -58,8 +58,8 @@ public final class CosineSimilarity {
         if (magnitudeA == 0.0 || magnitudeB == 0.0) {
             throw new IllegalArgumentException("Magnitudes cannot be zero.");
         }
+
         // Calculate cosine similarity
         return dotProduct / (magnitudeA * magnitudeB);
-
     }
 }
