@@ -297,4 +297,74 @@ class FullTextSearchServiceTest {
         }
     }
 
+    /**
+     * Verifies that full-text search returns a short excerpt
+     * containing a matching term from a long document.
+     */
+    @Test
+    void shouldReturnSnippetAroundSearchTerm() {
+
+        try (MongoConnection connection = new MongoConnection()) {
+
+            String databaseName =
+                    "fulltext_test_" +
+                            UUID.randomUUID().toString().replace("-", "");
+
+            MongoDatabase database =
+                    connection.getClient().getDatabase(databaseName);
+
+            try {
+                DocumentRepository repository =
+                        new DocumentRepository(database);
+
+                FullTextSearchService service =
+                        new FullTextSearchService(database);
+
+                // Place the search term far into the document.
+                String content =
+                        "This document contains introductory information. "
+                                .repeat(20)
+                                + "MongoDB provides document storage and text search. "
+                                + "Additional information follows. ".repeat(20);
+
+                DocumentModel document = new DocumentModel(
+                        "long-document.txt",
+                        "long-document-" + UUID.randomUUID() + ".txt",
+                        content,
+                        HashUtil.sha256(content),
+                        Instant.now()
+                );
+
+                String documentId = repository.save(document);
+
+                List<SearchResult> results =
+                        service.fullTextSearch("MongoDB");
+
+                assertEquals(1, results.size());
+
+                SearchResult result = results.getFirst();
+
+                assertEquals(documentId, result.documentId());
+
+                // Verify that the excerpt contains the search term.
+                assertTrue(
+                        result.text().contains("MongoDB")
+                );
+
+                // Verify that the excerpt is shorter than the document.
+                assertTrue(
+                        result.text().length() < content.length()
+                );
+
+                // Verify that the excerpt is reasonably short.
+                assertTrue(
+                        result.text().length() <= 206
+                );
+
+            } finally {
+                database.drop();
+            }
+        }
+    }
+
 }

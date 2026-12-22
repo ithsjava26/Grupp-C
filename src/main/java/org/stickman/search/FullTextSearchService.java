@@ -12,7 +12,7 @@ import org.stickman.model.SearchResult;
 
 import java.util.ArrayList;
 import java.util.List;
-
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -80,7 +80,7 @@ public class FullTextSearchService {
                         new SearchResult(
                                 document.getObjectId("_id").toHexString(),
                                 document.getString("fileName"),
-                                document.getString("content"),
+                                createSnippet(document.getString("content"), query),    //Add excerpt to result
                                 document.getDouble("score"),
                                 null
                         )
@@ -94,6 +94,54 @@ public class FullTextSearchService {
                     "Failed to perform full-text search in MongoDB", e
             );
         }
+    }
+
+    /**
+     * Creates a short text excerpt around the search term.
+     *
+     * @param content full document content
+     * @param query search query
+     * @return shortened text excerpt
+     */
+    private String createSnippet(String content, String query) {
+
+        if (content == null || content.isBlank()) {
+            return "";
+        }
+
+        final int maxLength = 200;
+
+        if (content.length() <= maxLength) {
+            return content;
+        }
+
+        String lowerContent = content.toLowerCase(Locale.ROOT);
+        String lowerQuery = query.toLowerCase(Locale.ROOT);
+
+        int matchIndex = lowerContent.indexOf(lowerQuery);
+
+        int start = 0;
+
+        if (matchIndex >= 0) {
+            start = Math.max(0, matchIndex - maxLength / 2);
+        }
+
+        int end = Math.min(
+                content.length(),
+                start + maxLength
+        );
+
+        String snippet = content.substring(start, end);
+
+        if (start > 0) {
+            snippet = "..." + snippet;
+        }
+
+        if (end < content.length()) {
+            snippet += "...";
+        }
+
+        return snippet;
     }
 
 }
