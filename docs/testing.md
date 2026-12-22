@@ -127,6 +127,7 @@ TTL expiration is also covered by automated Redis tests.
 - [x] Controlled handling of Redis failures.
 - [x] Recovery after Redis restart.
 - [x] Cache invalidation after application restart.
+- [x] Manual verification of TTL expiration.
 - [ ] Manual verification of unavailable MongoDB and Ollama services.
 - [ ] End-to-end transaction rollback verification.
 
