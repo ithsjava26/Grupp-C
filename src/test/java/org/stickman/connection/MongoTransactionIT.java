@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * Integration tests verifying MongoDB transaction support
  * across multiple collections.
  */
-class MongoTransactionTest {
+class MongoTransactionIT {
 
     private MongoConnection connection;
     private MongoDatabase database;

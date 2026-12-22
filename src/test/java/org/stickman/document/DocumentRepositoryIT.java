@@ -13,24 +13,10 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Tests for the DocumentRepository class.
- * What this verifies:
- * • Repository saves correctly ✅
- * • MongoDB generates an ID ✅
- * • The ID is returned ✅
- * • Document can be found by ID  ✅
- * • The document can be retrieved again ✅
- * • Should return null when document is not found ✅
- * • Can handle case when lastModified is not set, instead of setting it to null ✅
- * • Document can be found by Hash  ✅
- * • Document can be found by FilePath  ✅
- * • Document can be updated correctly, and returns true when successful ✅
- * • Document is not updated and returns false when document does not exist ✅
- * • Should throw exception when trying to update document with null/empty ID ✅
- * • The MongoDB ↔ DocumentModel mapping works
+ * Integration tests for MongoDB document storage,
+ * retrieval, updates, validation and metadata mapping.
  */
-
-class DocumentRepositoryTest {
+class DocumentRepositoryIT {
 
     @Test
     void shouldSaveDocument() {
@@ -40,18 +26,30 @@ class DocumentRepositoryTest {
             DocumentRepository repository =
                     new DocumentRepository(connection.getDatabase());
 
-            DocumentModel document =
-                    new DocumentModel(
-                            "test.txt",
-                            "test/" + UUID.randomUUID() + ".txt",
-                            "Hello MongoDB",
-                            UUID.randomUUID().toString(),
-                            Instant.now()
-                    );
+            DocumentModel document = new DocumentModel(
+                    "test.txt",
+                    "test/" + UUID.randomUUID() + ".txt",
+                    "Hello MongoDB",
+                    UUID.randomUUID().toString(),
+                    Instant.now()
+            );
 
-            String id = repository.save(document);
+            String id = null;
 
-            assertNotNull(id);
+            try {
+                id = repository.save(document);
+
+                assertNotNull(id);
+
+            } finally {
+                if (id != null) {
+                    connection.getDatabase()
+                            .getCollection("documents")
+                            .deleteOne(
+                                    Filters.eq("_id", new ObjectId(id))
+                            );
+                }
+            }
         }
     }
 
@@ -63,31 +61,42 @@ class DocumentRepositoryTest {
             DocumentRepository repository =
                     new DocumentRepository(connection.getDatabase());
 
-            DocumentModel document =
-                    new DocumentModel(
-                            "guide.txt",
-                            "test/" + UUID.randomUUID() + ".txt",
-                            "MongoDB stores documents",
-                            UUID.randomUUID().toString(),
-                            Instant.now()
-                    );
-
-            String id = repository.save(document);
-
-            DocumentModel found =
-                    repository.findById(id);
-
-            assertNotNull(found);
-
-            assertEquals(
+            DocumentModel document = new DocumentModel(
                     "guide.txt",
-                    found.getFileName()
+                    "test/" + UUID.randomUUID() + ".txt",
+                    "MongoDB stores documents",
+                    UUID.randomUUID().toString(),
+                    Instant.now()
             );
 
-            assertEquals(
-                    "MongoDB stores documents",
-                    found.getContent()
-            );
+            String id = null;
+
+            try {
+                id = repository.save(document);
+
+                DocumentModel found = repository.findById(id);
+
+                assertNotNull(found);
+
+                assertEquals(
+                        "guide.txt",
+                        found.getFileName()
+                );
+
+                assertEquals(
+                        "MongoDB stores documents",
+                        found.getContent()
+                );
+
+            } finally {
+                if (id != null) {
+                    connection.getDatabase()
+                            .getCollection("documents")
+                            .deleteOne(
+                                    Filters.eq("_id", new ObjectId(id))
+                            );
+                }
+            }
         }
     }
 
@@ -112,44 +121,52 @@ class DocumentRepositoryTest {
     @Test
     void shouldSaveAndFindDocumentById() {
 
-        try (MongoConnection connection =
-                     new MongoConnection()) {
+        try (MongoConnection connection = new MongoConnection()) {
 
             DocumentRepository repository =
-                    new DocumentRepository(
-                            connection.getDatabase());
+                    new DocumentRepository(connection.getDatabase());
 
-            DocumentModel document =
-                    new DocumentModel();
+            DocumentModel document = new DocumentModel();
 
             document.setFileName("test.txt");
-            document.setFilePath("docs/test.txt");
+            document.setFilePath("test/" + UUID.randomUUID() + ".txt");
             document.setContent("Hello MongoDB");
             document.setHash("abc123");
             document.setLastModified(Instant.now());
 
-            String id =
-                    repository.save(document);
+            String id = null;
 
-            DocumentModel found =
-                    repository.findById(id);
+            try {
+                id = repository.save(document);
 
-            assertNotNull(found);
+                DocumentModel found = repository.findById(id);
 
-            assertEquals(
-                    "test.txt",
-                    found.getFileName()
-            );
+                assertNotNull(found);
 
-            assertEquals(
-                    "Hello MongoDB",
-                    found.getContent()
-            );
+                assertEquals(
+                        "test.txt",
+                        found.getFileName()
+                );
 
-            assertEquals(
-                    "abc123",
-                    found.getHash()
-            );
+                assertEquals(
+                        "Hello MongoDB",
+                        found.getContent()
+                );
+
+                assertEquals(
+                        "abc123",
+                        found.getHash()
+                );
+
+            } finally {
+                if (id != null) {
+                    connection.getDatabase()
+                            .getCollection("documents")
+                            .deleteOne(
+                                    Filters.eq("_id", new ObjectId(id))
+                            );
+                }
+            }
         }
     }
 
@@ -159,79 +176,91 @@ class DocumentRepositoryTest {
         try (MongoConnection connection = new MongoConnection()) {
 
             DocumentRepository repository =
-                    new DocumentRepository(
-                            connection.getDatabase()
-                    );
+                    new DocumentRepository(connection.getDatabase());
 
-            DocumentModel document =
-                    new DocumentModel();
+            DocumentModel document = new DocumentModel();
 
             document.setFileName("test.txt");
             document.setFilePath(
                     "test/" + UUID.randomUUID() + ".txt"
             );
             document.setContent("No timestamp");
-            document.setHash(
-                    UUID.randomUUID().toString()
-            );
+            document.setHash(UUID.randomUUID().toString());
 
-            //No lastModified is set here
-            String id = repository.save(document);
+            String id = null;
 
-            DocumentModel found =
-                    repository.findById(id);
+            try {
+                id = repository.save(document);
 
-            assertNotNull(found);
+                DocumentModel found = repository.findById(id);
 
-            assertEquals(
-                    "test.txt",
-                    found.getFileName()
-            );
+                assertNotNull(found);
 
-            assertNull(
-                    found.getLastModified()
-            );
+                assertEquals(
+                        "test.txt",
+                        found.getFileName()
+                );
+
+                assertNull(found.getLastModified());
+
+            } finally {
+                if (id != null) {
+                    connection.getDatabase()
+                            .getCollection("documents")
+                            .deleteOne(
+                                    Filters.eq("_id", new ObjectId(id))
+                            );
+                }
+            }
         }
     }
 
     @Test
     void shouldFindDocumentByHash() {
 
-        try (MongoConnection connection =
-                     new MongoConnection()) {
+        try (MongoConnection connection = new MongoConnection()) {
 
             DocumentRepository repository =
-                    new DocumentRepository(
-                            connection.getDatabase());
+                    new DocumentRepository(connection.getDatabase());
 
-            String hash =
-                    UUID.randomUUID().toString();
+            String hash = UUID.randomUUID().toString();
 
-            DocumentModel document =
-                    new DocumentModel(
-                            "guide.txt",
-                            "docs/guide.txt",
-                            "MongoDB content",
-                            hash,
-                            Instant.now()
-                    );
-
-            repository.save(document);
-
-            DocumentModel found =
-                    repository.findByHash(hash);
-
-            assertNotNull(found);
-
-            assertEquals(
-                    hash,
-                    found.getHash()
-            );
-
-            assertEquals(
+            DocumentModel document = new DocumentModel(
                     "guide.txt",
-                    found.getFileName()
+                    "docs/" + UUID.randomUUID() + ".txt",
+                    "MongoDB content",
+                    hash,
+                    Instant.now()
             );
+
+            String id = null;
+
+            try {
+                id = repository.save(document);
+
+                DocumentModel found = repository.findByHash(hash);
+
+                assertNotNull(found);
+
+                assertEquals(
+                        hash,
+                        found.getHash()
+                );
+
+                assertEquals(
+                        "guide.txt",
+                        found.getFileName()
+                );
+
+            } finally {
+                if (id != null) {
+                    connection.getDatabase()
+                            .getCollection("documents")
+                            .deleteOne(
+                                    Filters.eq("_id", new ObjectId(id))
+                            );
+                }
+            }
         }
     }
 
@@ -257,41 +286,51 @@ class DocumentRepositoryTest {
     @Test
     void shouldFindDocumentByFilePath() {
 
-        try (MongoConnection connection =
-                     new MongoConnection()) {
+        try (MongoConnection connection = new MongoConnection()) {
 
             DocumentRepository repository =
-                    new DocumentRepository(
-                            connection.getDatabase());
+                    new DocumentRepository(connection.getDatabase());
 
             String filePath =
                     "docs/" + UUID.randomUUID() + ".txt";
 
-            DocumentModel document =
-                    new DocumentModel(
-                            "guide.txt",
-                            filePath,
-                            "MongoDB content",
-                            UUID.randomUUID().toString(),
-                            Instant.now()
-                    );
-
-            repository.save(document);
-
-            DocumentModel found =
-                    repository.findByFilePath(filePath);
-
-            assertNotNull(found);
-
-            assertEquals(
-                    filePath,
-                    found.getFilePath()
-            );
-
-            assertEquals(
+            DocumentModel document = new DocumentModel(
                     "guide.txt",
-                    found.getFileName()
+                    filePath,
+                    "MongoDB content",
+                    UUID.randomUUID().toString(),
+                    Instant.now()
             );
+
+            String id = null;
+
+            try {
+                id = repository.save(document);
+
+                DocumentModel found =
+                        repository.findByFilePath(filePath);
+
+                assertNotNull(found);
+
+                assertEquals(
+                        filePath,
+                        found.getFilePath()
+                );
+
+                assertEquals(
+                        "guide.txt",
+                        found.getFileName()
+                );
+
+            } finally {
+                if (id != null) {
+                    connection.getDatabase()
+                            .getCollection("documents")
+                            .deleteOne(
+                                    Filters.eq("_id", new ObjectId(id))
+                            );
+                }
+            }
         }
     }
 
@@ -317,45 +356,52 @@ class DocumentRepositoryTest {
     @Test
     void shouldUpdateDocument() {
 
-        try (MongoConnection connection =
-                     new MongoConnection()) {
+        try (MongoConnection connection = new MongoConnection()) {
 
             DocumentRepository repository =
-                    new DocumentRepository(
-                            connection.getDatabase()
-                    );
+                    new DocumentRepository(connection.getDatabase());
 
-            DocumentModel document =
-                    new DocumentModel(
-                            "guide.txt",
-                            "docs/guide.txt",
-                            "Old content",
-                            UUID.randomUUID().toString(),
-                            Instant.now()
-                    );
-
-            String id =
-                    repository.save(document);
-
-            DocumentModel saved =
-                    repository.findById(id);
-
-            saved.setContent(
-                    "Updated content"
+            DocumentModel document = new DocumentModel(
+                    "guide.txt",
+                    "docs/" + UUID.randomUUID() + ".txt",
+                    "Old content",
+                    UUID.randomUUID().toString(),
+                    Instant.now()
             );
 
-            boolean updated =
-                    repository.update(saved);
+            String id = null;
 
-            assertTrue(updated);
+            try {
+                id = repository.save(document);
 
-            DocumentModel found =
-                    repository.findById(id);
+                DocumentModel saved = repository.findById(id);
 
-            assertEquals(
-                    "Updated content",
-                    found.getContent()
-            );
+                assertNotNull(saved);
+
+                saved.setContent("Updated content");
+
+                boolean updated = repository.update(saved);
+
+                assertTrue(updated);
+
+                DocumentModel found = repository.findById(id);
+
+                assertNotNull(found);
+
+                assertEquals(
+                        "Updated content",
+                        found.getContent()
+                );
+
+            } finally {
+                if (id != null) {
+                    connection.getDatabase()
+                            .getCollection("documents")
+                            .deleteOne(
+                                    Filters.eq("_id", new ObjectId(id))
+                            );
+                }
+            }
         }
     }
 

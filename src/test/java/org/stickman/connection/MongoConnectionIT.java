@@ -8,9 +8,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.UUID;
 
 /**
- * Tests the MongoDB connection and database access.
+ * Integration tests for MongoDB connection,
+ * database access and basic CRUD operations.
  */
-class MongoConnectionTest {
+class MongoConnectionIT {
 
     private static final String COLLECTION_NAME = "test_documents";
 
@@ -68,21 +69,24 @@ class MongoConnectionTest {
                     connection.getDatabase()
                             .getCollection(COLLECTION_NAME);
 
-            Document document = new Document()
-                    .append("testId", testId)
-                    .append("name", "Nanga");
+            try {
+                Document document = new Document()
+                        .append("testId", testId)
+                        .append("name", "Nanga");
 
-            collection.insertOne(document);
+                collection.insertOne(document);
 
-            long count = collection.countDocuments(
-                    new Document("testId", testId)
-            );
+                long count = collection.countDocuments(
+                        new Document("testId", testId)
+                );
 
-            assertEquals(1, count);
+                assertEquals(1, count);
 
-            collection.deleteOne(
-                    new Document("testId", testId)
-            );
+            } finally {
+                collection.deleteOne(
+                        new Document("testId", testId)
+                );
+            }
         }
     }
 
@@ -97,28 +101,30 @@ class MongoConnectionTest {
                     connection.getDatabase()
                             .getCollection(COLLECTION_NAME);
 
-            Document document = new Document()
-                    .append("testId", testId)
-                    .append("name", "Nanga");
+            try {
+                Document document = new Document()
+                        .append("testId", testId)
+                        .append("name", "Nanga");
 
-            collection.insertOne(document);
+                collection.insertOne(document);
 
-            Document foundDocument =
-                    collection.find(
-                                    new Document("testId", testId)
-                            )
-                            .first();
+                Document foundDocument =
+                        collection.find(
+                                new Document("testId", testId)
+                        ).first();
 
-            assertNotNull(foundDocument);
+                assertNotNull(foundDocument);
 
-            assertEquals(
-                    "Nanga",
-                    foundDocument.getString("name")
-            );
+                assertEquals(
+                        "Nanga",
+                        foundDocument.getString("name")
+                );
 
-            collection.deleteOne(
-                    new Document("testId", testId)
-            );
+            } finally {
+                collection.deleteOne(
+                        new Document("testId", testId)
+                );
+            }
         }
     }
 

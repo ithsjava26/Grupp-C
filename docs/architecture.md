@@ -88,8 +88,13 @@ generation while preserving source metadata.
 
 ### Full-Text Search
 
-Uses MongoDB text search to retrieve and rank documents
-based on matching words and phrases.
+`FullTextSearchService` performs document-level searches using MongoDB's `$text` operator and a text index on the document `content` field.
+
+Matching documents are ranked using MongoDB's `textScore` and mapped to `SearchResult` objects with `chunkIndex = null`.
+
+Search results include short text excerpts of approximately 200 characters. The excerpt generation attempts to locate the complete search phrase or an individual matching term.
+
+Full-text relevance scores are not directly comparable to cosine similarity scores used by vector search.
 
 ### Vector Search
 
@@ -116,7 +121,8 @@ Full-text and vector search scores are not directly comparable.
 | fileName | Source file name |
 | filePath | Source file location |
 | content | Original document content |
-| hash | Change and duplicate detection |
+| hash | SHA-256 hash, to detect changes and duplicates |
+| chunksContentHash | Used to detect missing or outdated chunk data. | |
 | lastModified | File modification timestamp |
 
 ### Chunk
