@@ -154,7 +154,7 @@ class VectorSearchServiceTest {
     @Test
     void ranksResultsByDescendingSimilarity() {
         List<Chunk> chunks = List.of(
-                createChunk(0, new float[]{0.0f, 1.0f, 0.0f}),
+                createChunk(0, new float[]{1.0f, 2.0f, 0.0f}),
                 createChunk(1, new float[]{1.0f, 0.0f, 0.0f}),
                 createChunk(2, new float[]{1.0f, 1.0f, 0.0f})
         );
@@ -170,19 +170,19 @@ class VectorSearchServiceTest {
 
         assertEquals(1.0, results.get(0).score(), DELTA);
         assertEquals(0.707106781, results.get(1).score(), DELTA);
-        assertEquals(0.0, results.get(2).score(), DELTA);
+        assertEquals(0.447213595, results.get(2).score(), DELTA);
     }
 
     // Verify that only the five highest-scoring chunks are returned
     @Test
     void returnsOnlyTopFiveResults() {
         List<Chunk> chunks = List.of(
-                createChunk(0, new float[]{-1.0f, 0.0f, 0.0f}),
-                createChunk(1, new float[]{0.0f, 1.0f, 0.0f}),
-                createChunk(2, new float[]{1.0f, 3.0f, 0.0f}),
-                createChunk(3, new float[]{1.0f, 2.0f, 0.0f}),
-                createChunk(4, new float[]{1.0f, 1.0f, 0.0f}),
-                createChunk(5, new float[]{2.0f, 1.0f, 0.0f}),
+                createChunk(0, new float[]{1.0f, 3.0f, 0.0f}),
+                createChunk(1, new float[]{1.0f, 2.0f, 0.0f}),
+                createChunk(2, new float[]{1.0f, 1.0f, 0.0f}),
+                createChunk(3, new float[]{2.0f, 1.0f, 0.0f}),
+                createChunk(4, new float[]{3.0f, 1.0f, 0.0f}),
+                createChunk(5, new float[]{4.0f, 1.0f, 0.0f}),
                 createChunk(6, new float[]{1.0f, 0.0f, 0.0f})
         );
 
@@ -370,13 +370,13 @@ class VectorSearchServiceTest {
                 ));
     }
 
-    // Retrieve and rank chunks through the new search method
+    // Retrieve and rank chunks through the supplied chunk collection
     @Test
     void searchesSuppliedChunks() {
         VectorSearchService service = new VectorSearchService(
                 embeddingService,
                 () -> List.of(
-                        createChunk(0, new float[]{0.0f, 1.0f, 0.0f}),
+                        createChunk(0, new float[]{1.0f, 1.0f, 0.0f}),
                         createChunk(1, new float[]{1.0f, 0.0f, 0.0f})
                 )
         );
@@ -499,5 +499,56 @@ class VectorSearchServiceTest {
         public String getModel() {
             return MODEL;
         }
+    }
+
+    // Verify that results below the similarity threshold are excluded
+    @Test
+    void filtersResultsBelowSimilarityThreshold() {
+        List<Chunk> chunks = List.of(
+                createChunk(0, new float[]{1.0f, 0.0f, 0.0f}),
+                createChunk(1, new float[]{1.0f, 3.0f, 0.0f}),
+                createChunk(2, new float[]{1.0f, 4.0f, 0.0f}),
+                createChunk(3, new float[]{0.0f, 1.0f, 0.0f}),
+                createChunk(4, new float[]{-1.0f, 0.0f, 0.0f})
+        );
+
+        List<SearchResult> results =
+                vectorSearchService.vectorSearch("Stickman", chunks);
+
+        assertEquals(2, results.size());
+        assertEquals(Integer.valueOf(0), results.get(0).chunkIndex());
+        assertEquals(Integer.valueOf(1), results.get(1).chunkIndex());
+    }
+
+    // Verify that valid chunks can produce no qualifying search results
+    @Test
+    void returnsEmptyListWhenAllScoresAreBelowThreshold() {
+        List<Chunk> chunks = List.of(
+                createChunk(0, new float[]{1.0f, 4.0f, 0.0f}),
+                createChunk(1, new float[]{0.0f, 1.0f, 0.0f}),
+                createChunk(2, new float[]{-1.0f, 0.0f, 0.0f})
+        );
+
+        List<SearchResult> results =
+                vectorSearchService.vectorSearch("Stickman", chunks);
+
+        assertTrue(results.isEmpty());
+    }
+
+    // Verify that scores immediately above and below the threshold
+// are retained and excluded respectively
+    @Test
+    void filtersResultsNearSimilarityThreshold() {
+        List<Chunk> chunks = List.of(
+                createChunk(0, new float[]{1.0f, 3.42f, 0.0f}),
+                createChunk(1, new float[]{1.0f, 3.44f, 0.0f})
+        );
+
+        List<SearchResult> results =
+                vectorSearchService.vectorSearch("Stickman", chunks);
+
+        assertEquals(1, results.size());
+        assertEquals(Integer.valueOf(0), results.getFirst().chunkIndex());
+        assertTrue(results.getFirst().score() >= 0.28);
     }
 }
