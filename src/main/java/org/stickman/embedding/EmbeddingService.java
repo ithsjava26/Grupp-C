@@ -1,6 +1,7 @@
 package org.stickman.embedding;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -10,7 +11,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
-import java.util.List;
 
 public class EmbeddingService {
 
@@ -19,7 +19,6 @@ public class EmbeddingService {
     private final URI endpoint;
     private final String model;
     private final Duration requestTimeout;
-
 
     private static final int EXPECTED_DIMENSION = 768;
 
@@ -41,17 +40,21 @@ public class EmbeddingService {
                 .connectTimeout(connectTimeout)
                 .build();
 
-        this.objectMapper = new ObjectMapper();
+        // Reject null values when deserializing primitive arrays
+        this.objectMapper = new ObjectMapper()
+                .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES);
+
         this.endpoint = endpoint;
         this.model = model;
         this.requestTimeout = requestTimeout;
     }
 
-    public List<Double> generateEmbedding(String text) {
+    public float[] generateEmbedding(String text) {
 
         if (text == null || text.isBlank()) {
             throw new IllegalArgumentException("Text cannot be empty.");
         }
+
         EmbeddingRequest request = new EmbeddingRequest(model, text);
 
         try {
@@ -85,30 +88,32 @@ public class EmbeddingService {
             // Validate response
             if (embeddingResponse == null
                     || embeddingResponse.embeddings() == null
-                    || embeddingResponse.embeddings().isEmpty()) {
+                    || embeddingResponse.embeddings().length == 0) {
                 throw new IllegalStateException("No embeddings returned.");
             }
 
             // Extract the first embedding vector
-            List<Double> embedding = embeddingResponse.embeddings().getFirst();
+            float[] embedding = embeddingResponse.embeddings()[0];
 
             // Validate embedding dimension
-            if (embedding == null || embedding.isEmpty()) {
+            if (embedding == null || embedding.length == 0) {
                 throw new IllegalStateException("Empty embedding vector.");
             }
 
             if (model.equals("embeddinggemma")
-                    && embedding.size() != EXPECTED_DIMENSION) {
+                    && embedding.length != EXPECTED_DIMENSION) {
                 throw new IllegalStateException(
-                        "Unexpected embedding dimension: " + embedding.size());
+                        "Unexpected embedding dimension: " + embedding.length);
             }
+
             // Ensure that all vector values are valid, finite numbers
-            for (Double value : embedding) {
-                if (value == null || !Double.isFinite(value)){
+            for (float value : embedding) {
+                if (!Float.isFinite(value)) {
                     throw new IllegalStateException(
                             "Embedding contains invalid numeric values.");
                 }
             }
+
             return embedding;
 
         } catch (JsonProcessingException e) {
@@ -120,11 +125,13 @@ public class EmbeddingService {
         } catch (IOException e) {
             throw new IllegalStateException("Failed to communicate with Ollama.", e);
 
-        } catch (InterruptedException e) {      // Restore the interrupted status
+        } catch (InterruptedException e) {
+            // Restore the interrupted status
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Embedding request interrupted.", e);
         }
     }
+
     // Expose the configured model name for chunk metadata
     public String getModel() {
         return model;

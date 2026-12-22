@@ -33,7 +33,6 @@ class VectorSearchServiceTest {
         );
     }
 
-
     // Reject a missing EmbeddingService dependency
     @Test
     void rejectsNullEmbeddingService() {
@@ -91,7 +90,7 @@ class VectorSearchServiceTest {
     void passesQueryToEmbeddingService() {
         vectorSearchService.vectorSearch(
                 "Where did Stickman escape?",
-                List.of(createChunk(0, List.of(1.0, 0.0, 0.0)))
+                List.of(createChunk(0, new float[]{1.0f, 0.0f, 0.0f}))
         );
 
         assertEquals(
@@ -104,9 +103,9 @@ class VectorSearchServiceTest {
     @Test
     void generatesQueryEmbeddingOnlyOnce() {
         List<Chunk> chunks = List.of(
-                createChunk(0, List.of(1.0, 0.0, 0.0)),
-                createChunk(1, List.of(0.0, 1.0, 0.0)),
-                createChunk(2, List.of(0.0, 0.0, 1.0))
+                createChunk(0, new float[]{1.0f, 0.0f, 0.0f}),
+                createChunk(1, new float[]{0.0f, 1.0f, 0.0f}),
+                createChunk(2, new float[]{0.0f, 0.0f, 1.0f})
         );
 
         vectorSearchService.vectorSearch("Stickman", chunks);
@@ -118,7 +117,7 @@ class VectorSearchServiceTest {
     @Test
     void returnsResultForSingleChunk() {
         List<Chunk> chunks = List.of(
-                createChunk(0, List.of(1.0, 0.0, 0.0))
+                createChunk(0, new float[]{1.0f, 0.0f, 0.0f})
         );
 
         List<SearchResult> results =
@@ -136,7 +135,7 @@ class VectorSearchServiceTest {
                 "stickman.txt",
                 3,
                 "The stickman escaped from prison.",
-                List.of(1.0, 0.0, 0.0),
+                new float[]{1.0f, 0.0f, 0.0f},
                 MODEL
         );
 
@@ -155,9 +154,9 @@ class VectorSearchServiceTest {
     @Test
     void ranksResultsByDescendingSimilarity() {
         List<Chunk> chunks = List.of(
-                createChunk(0, List.of(0.0, 1.0, 0.0)),
-                createChunk(1, List.of(1.0, 0.0, 0.0)),
-                createChunk(2, List.of(1.0, 1.0, 0.0))
+                createChunk(0, new float[]{0.0f, 1.0f, 0.0f}),
+                createChunk(1, new float[]{1.0f, 0.0f, 0.0f}),
+                createChunk(2, new float[]{1.0f, 1.0f, 0.0f})
         );
 
         List<SearchResult> results =
@@ -178,13 +177,13 @@ class VectorSearchServiceTest {
     @Test
     void returnsOnlyTopFiveResults() {
         List<Chunk> chunks = List.of(
-                createChunk(0, List.of(-1.0, 0.0, 0.0)),
-                createChunk(1, List.of(0.0, 1.0, 0.0)),
-                createChunk(2, List.of(1.0, 3.0, 0.0)),
-                createChunk(3, List.of(1.0, 2.0, 0.0)),
-                createChunk(4, List.of(1.0, 1.0, 0.0)),
-                createChunk(5, List.of(2.0, 1.0, 0.0)),
-                createChunk(6, List.of(1.0, 0.0, 0.0))
+                createChunk(0, new float[]{-1.0f, 0.0f, 0.0f}),
+                createChunk(1, new float[]{0.0f, 1.0f, 0.0f}),
+                createChunk(2, new float[]{1.0f, 3.0f, 0.0f}),
+                createChunk(3, new float[]{1.0f, 2.0f, 0.0f}),
+                createChunk(4, new float[]{1.0f, 1.0f, 0.0f}),
+                createChunk(5, new float[]{2.0f, 1.0f, 0.0f}),
+                createChunk(6, new float[]{1.0f, 0.0f, 0.0f})
         );
 
         List<SearchResult> results =
@@ -203,8 +202,8 @@ class VectorSearchServiceTest {
     @Test
     void returnsAllResultsWhenFewerThanFiveExist() {
         List<Chunk> chunks = List.of(
-                createChunk(0, List.of(1.0, 0.0, 0.0)),
-                createChunk(1, List.of(1.0, 1.0, 0.0))
+                createChunk(0, new float[]{1.0f, 0.0f, 0.0f}),
+                createChunk(1, new float[]{1.0f, 1.0f, 0.0f})
         );
 
         List<SearchResult> results =
@@ -218,7 +217,7 @@ class VectorSearchServiceTest {
     void skipsNullChunks() {
         List<Chunk> chunks = Arrays.asList(
                 null,
-                createChunk(1, List.of(1.0, 0.0, 0.0))
+                createChunk(1, new float[]{1.0f, 0.0f, 0.0f})
         );
 
         List<SearchResult> results =
@@ -242,7 +241,7 @@ class VectorSearchServiceTest {
                 "stickman.txt",
                 0,
                 "Stickman's previous adventure.",
-                List.of(1.0, 0.0, 0.0),
+                new float[]{1.0f, 0.0f, 0.0f},
                 "different-model"
         );
 
@@ -257,7 +256,7 @@ class VectorSearchServiceTest {
                 "stickman.txt",
                 0,
                 "Stickman's previous adventure.",
-                List.of(1.0, 0.0, 0.0),
+                new float[]{1.0f, 0.0f, 0.0f},
                 null
         );
 
@@ -268,7 +267,7 @@ class VectorSearchServiceTest {
     @Test
     void skipsIncompatibleDimensions() {
         assertInvalidChunkIsSkipped(
-                createChunk(0, List.of(1.0, 0.0))
+                createChunk(0, new float[]{1.0f, 0.0f})
         );
     }
 
@@ -276,7 +275,7 @@ class VectorSearchServiceTest {
     @Test
     void skipsEmptyEmbeddings() {
         assertInvalidChunkIsSkipped(
-                createChunk(0, List.of())
+                createChunk(0, new float[0])
         );
     }
 
@@ -284,15 +283,19 @@ class VectorSearchServiceTest {
     @Test
     void skipsInvalidNumericValues() {
         assertInvalidChunkIsSkipped(
-                createChunk(0, List.of(Double.NaN, 0.0, 0.0))
+                createChunk(0, new float[]{Float.NaN, 0.0f, 0.0f})
         );
 
         assertInvalidChunkIsSkipped(
-                createChunk(0, List.of(Double.POSITIVE_INFINITY, 0.0, 0.0))
+                createChunk(0, new float[]{
+                        Float.POSITIVE_INFINITY, 0.0f, 0.0f
+                })
         );
 
         assertInvalidChunkIsSkipped(
-                createChunk(0, Arrays.asList(null, 0.0, 0.0))
+                createChunk(0, new float[]{
+                        Float.NEGATIVE_INFINITY, 0.0f, 0.0f
+                })
         );
     }
 
@@ -300,7 +303,7 @@ class VectorSearchServiceTest {
     @Test
     void skipsZeroMagnitudeEmbeddings() {
         assertInvalidChunkIsSkipped(
-                createChunk(0, List.of(0.0, 0.0, 0.0))
+                createChunk(0, new float[]{0.0f, 0.0f, 0.0f})
         );
     }
 
@@ -309,8 +312,8 @@ class VectorSearchServiceTest {
     void returnsEmptyResultsWhenAllChunksAreInvalid() {
         List<Chunk> chunks = List.of(
                 createChunk(0, null),
-                createChunk(1, List.of(1.0, 0.0)),
-                createChunk(2, List.of(0.0, 0.0, 0.0))
+                createChunk(1, new float[]{1.0f, 0.0f}),
+                createChunk(2, new float[]{0.0f, 0.0f, 0.0f})
         );
 
         List<SearchResult> results =
@@ -324,7 +327,7 @@ class VectorSearchServiceTest {
     void propagatesEmbeddingServiceFailure() {
         EmbeddingService failingService = new EmbeddingService() {
             @Override
-            public List<Double> generateEmbedding(String text) {
+            public float[] generateEmbedding(String text) {
                 throw new IllegalStateException(
                         "Failed to communicate with Ollama."
                 );
@@ -335,7 +338,7 @@ class VectorSearchServiceTest {
                 new VectorSearchService(failingService, List::of);
 
         List<Chunk> chunks = List.of(
-                createChunk(0, List.of(1.0, 0.0, 0.0))
+                createChunk(0, new float[]{1.0f, 0.0f, 0.0f})
         );
 
         IllegalStateException exception = assertThrows(
@@ -373,8 +376,8 @@ class VectorSearchServiceTest {
         VectorSearchService service = new VectorSearchService(
                 embeddingService,
                 () -> List.of(
-                        createChunk(0, List.of(0.0, 1.0, 0.0)),
-                        createChunk(1, List.of(1.0, 0.0, 0.0))
+                        createChunk(0, new float[]{0.0f, 1.0f, 0.0f}),
+                        createChunk(1, new float[]{1.0f, 0.0f, 0.0f})
                 )
         );
 
@@ -443,14 +446,14 @@ class VectorSearchServiceTest {
         assertTrue(service.vectorSearch("Stickman").isEmpty());
 
         storedChunks.add(
-                createChunk(0, List.of(1.0, 0.0, 0.0))
+                createChunk(0, new float[]{1.0f, 0.0f, 0.0f})
         );
 
         assertEquals(1, service.vectorSearch("Stickman").size());
     }
 
     // Create test chunks with consistent source and model metadata
-    private Chunk createChunk(int index, List<Double> embedding) {
+    private Chunk createChunk(int index, float[] embedding) {
         return new Chunk(
                 "document-1",
                 "stickman.txt",
@@ -465,7 +468,7 @@ class VectorSearchServiceTest {
     private void assertInvalidChunkIsSkipped(Chunk invalidChunk) {
         List<Chunk> chunks = List.of(
                 invalidChunk,
-                createChunk(1, List.of(1.0, 0.0, 0.0))
+                createChunk(1, new float[]{1.0f, 0.0f, 0.0f})
         );
 
         List<SearchResult> results =
@@ -485,11 +488,11 @@ class VectorSearchServiceTest {
         private String lastQuery;
 
         @Override
-        public List<Double> generateEmbedding(String text) {
+        public float[] generateEmbedding(String text) {
             callCount++;
             lastQuery = text;
 
-            return List.of(1.0, 0.0, 0.0);
+            return new float[]{1.0f, 0.0f, 0.0f};
         }
 
         @Override

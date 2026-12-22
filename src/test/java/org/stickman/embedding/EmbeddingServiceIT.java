@@ -1,7 +1,9 @@
 package org.stickman.embedding;
 
 import org.junit.jupiter.api.Test;
-import java.util.List;
+
+import java.util.Arrays;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class EmbeddingServiceIT {
@@ -10,48 +12,53 @@ class EmbeddingServiceIT {
 
     @Test
     void shouldGenerateEmbedding() {
-        List<Double> embedding = service.generateEmbedding(
+        float[] embedding = service.generateEmbedding(
                 "The cat is sleeping on the sofa.");
 
         assertNotNull(embedding);
-        assertFalse(embedding.isEmpty());
+        assertTrue(embedding.length > 0);
     }
 
     @Test
     void shouldReturnCorrectVectorDimension() {
-        List<Double> embedding = service.generateEmbedding(
+        float[] embedding = service.generateEmbedding(
                 "The cat is sleeping on the sofa.");
 
-        assertEquals(768, embedding.size());
+        assertEquals(768, embedding.length);
     }
 
     @Test
     void shouldGenerateEmbeddingForSwedishText() {
-        List<Double> embedding = service.generateEmbedding(
+        float[] embedding = service.generateEmbedding(
                 "Katten ligger och sover på soffan.");
 
         assertNotNull(embedding);
-        assertEquals(768, embedding.size());
+        assertEquals(768, embedding.length);
     }
 
     @Test
     void shouldReturnFiniteNumericValues() {
-        List<Double> embedding = service.generateEmbedding(
+        float[] embedding = service.generateEmbedding(
                 "This is a test document.");
 
         // Ensure that every value is a valid, finite number
-        assertTrue(embedding.stream().allMatch(
-                value -> value != null && Double.isFinite(value)));
+        assertNotNull(embedding);
+        assertTrue(embedding.length > 0);
+
+        for (float value : embedding) {
+            assertTrue(Float.isFinite(value));
+        }
     }
 
     @Test
     void shouldGenerateDifferentEmbeddingsForDifferentTexts() {
-        List<Double> first = service.generateEmbedding(
+        float[] first = service.generateEmbedding(
                 "The cat is sleeping on the sofa.");
 
-        List<Double> second = service.generateEmbedding(
+        float[] second = service.generateEmbedding(
                 "The database stores customer information.");
 
-        assertNotEquals(first, second);
+        // Compare vector contents rather than array references
+        assertFalse(Arrays.equals(first, second));
     }
 }
