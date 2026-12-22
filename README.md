@@ -66,7 +66,21 @@ and `ollama-init` has exited successfully.
 1. Open the project in IntelliJ IDEA.
 2. Select JDK 27 as the project SDK.
 3. Load the Maven dependencies.
-4. Run `src/main/java/org/stickman/Main.java`.
+4. Create an Application run configuration for `org.stickman.Main`.
+5. Add the following VM option to ensure correct UTF-8 input:
+
+   ```text
+   -Dstdin.encoding=UTF-8
+   ```
+
+6. Run the application using this configuration.
+
+The VM option ensures that Swedish characters and other
+Unicode input are correctly decoded in environments where
+the default input encoding differs from UTF-8.
+
+In IntelliJ IDEA, VM options are available under
+Run → Edit Configurations → Modify options → Add VM options.
 
 ### Main Menu
 
@@ -99,7 +113,7 @@ Try the following searches:
 | Vector | Insects that produce honey |
 
 Repeat the same search within five minutes to demonstrate
-Redis caching.
+Redis caching and compare execution times.
 
 See [Demo Queries](demo-data/demo-queries.md) for more examples.
 
@@ -116,19 +130,25 @@ unless a complete environment reset is intended.
 
 ## Testing
 
-Run unit tests:
+Start the required external services before running tests:
+
+```bash
+docker compose up -d
+```
+
+Run the standard Maven test suite:
 
 ```bash
 mvn clean test
 ```
 
-Start the required services before running the complete
-test suite:
+Run the complete test suite, including Failsafe integration tests:
 
 ```bash
-docker compose up -d
 mvn clean verify
 ```
+
+Alternatively, use the Maven lifecycle in IntelliJ IDEA.
 
 See [Testing and Verification](docs/testing.md) for test
 coverage, prerequisites and verification results.
