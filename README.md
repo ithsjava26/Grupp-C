@@ -32,7 +32,7 @@ Developed as a group project at IT-Högskolan.
 ## Technology Stack
 
 Java 27 · Maven · MongoDB · Redis · Ollama · EmbeddingGemma
-· Docker Compose · JUnit 5
+· Docker Compose · JUnit 5 · Mockito
 
 ## Getting Started
 
@@ -116,14 +116,22 @@ unless a complete environment reset is intended.
 
 ## Testing
 
-Start the required Docker Compose services before running tests:
+Run unit tests:
 
 ```bash
 mvn clean test
 ```
 
-See [Testing and Verification](docs/testing.md) for integration
-tests, test coverage and end-to-end verification.
+Start the required services before running the complete
+test suite:
+
+```bash
+docker compose up -d
+mvn clean verify
+```
+
+See [Testing and Verification](docs/testing.md) for test
+coverage, prerequisites and verification results.
 
 ## Documentation
 

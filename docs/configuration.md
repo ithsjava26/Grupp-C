@@ -160,7 +160,7 @@ chunks, Redis data and downloaded models.
 | No vector search results | Verify stored chunks, model compatibility and similarity threshold. |
 | Unexpected cached results | Check TTL and invalidation. Restart the application to retry startup invalidation. |
 | Compilation failure | Verify JDK 27 and Maven configuration. |
-| Database-dependent tests fail | Verify required services are running. |
+| Integration tests fail | Verify that required Docker Compose services are running and healthy. |
 
 ### Outdated MongoDB Container
 
