@@ -123,7 +123,6 @@ in these measurements.
 - Exhaustive vector search may become inefficient with
   larger document collections.
 - No minimum similarity threshold has been established.
-- Integrated cache performance remains to be evaluated.
 
 The results are preliminary observations rather than
 a controlled scalability benchmark.
@@ -199,3 +198,24 @@ All boundary cases passed, including verification of the
 
 See [demo queries](../demo-data/demo-queries.md) for
 the dataset and suggested verification scenarios.
+
+## Redis Cache Performance
+
+Three vector search queries were executed twice through
+the integrated CLI after warming up the embedding model.
+
+| Query | Cache Miss | Cache Hit |
+|---|---:|---:|
+| A former jail located on an island | 126.20 ms | 17.96 ms |
+| Vilken planet har stora ringar? | 88.25 ms | 10.13 ms |
+| Insects that produce honey | 121.50 ms | 12.73 ms |
+| **Average** | **111.98 ms** | **13.61 ms** |
+
+Redis caching reduced the average search time by 87.85%,
+corresponding to a speedup of approximately 8.23 times.
+
+Measurements include search coordination, Redis operations
+and retrieval, but exclude CLI result rendering.
+
+These results represent preliminary local measurements
+rather than a controlled performance benchmark.
