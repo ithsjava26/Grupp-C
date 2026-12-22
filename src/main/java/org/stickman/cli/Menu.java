@@ -252,15 +252,26 @@ public class Menu {
 
     /**
      * Executes a search through the coordinator and displays
-     * the results and cache status.
-     * Handles search failures without terminating the CLI.
+     * the execution time, cache status and search results.
      *
      * @param searchType the type of search
      * @param query the search query
      */
     private void executeSearch(String searchType, String query) {
         try {
+            IO.println("\n[STICKMAN] Searching documents...");
+
+            long startTime = System.nanoTime();
+
             SearchResponse response = searchCoordinator.search(searchType, query);
+
+            double elapsedTime =
+                    (System.nanoTime() - startTime) / 1_000_000.0;
+
+            IO.println(String.format(
+                    "[STICKMAN] Search completed in %.2f ms.",
+                    elapsedTime
+            ));
 
             IO.println(response.cacheHit()
                     ? "Cache hit."
@@ -277,14 +288,27 @@ public class Menu {
 
     /**
      * Executes an import through the coordinator and displays
-     * the result without terminating the CLI on import failure.
+     * the execution time and import result.
+     * Handles import failures without terminating the CLI.
      *
      * @param path the file or directory path
      */
     private void executeImport(String path) {
         try {
+            IO.println("\n[STICKMAN] Importing documents...");
+
+            long startTime = System.nanoTime();
+
             ImportResult result =
                     importCoordinator.importPath(Path.of(path));
+
+            double elapsedTime =
+                    (System.nanoTime() - startTime) / 1_000_000.0;
+
+            IO.println(String.format(
+                    "[STICKMAN] Import completed in %.2f ms.",
+                    elapsedTime
+            ));
 
             showImportResult(result);
 
@@ -299,18 +323,24 @@ public class Menu {
     }
 
     /**
-     * Displays the available menu options
+     * Displays the main menu with the official Stickman mascot
      * and prompts the user to select an action.
      */
     public void showMenu() {
-        IO.println("\n=== STICKMAN ===");
-        IO.println("1. Import file");
-        IO.println("2. Import directory");
-        IO.println("3. Full-text search");
-        IO.println("4. Vector search");
-        IO.println("5. Search history");
-        IO.println("6. Statistics");
-        IO.println("0. Exit");
+        IO.println("");
+        IO.println("+------------------------------------------------+");
+        IO.println("|     .-\"\"\"\"-.     S T I C K M A N               |");
+        IO.println("|    /  o  o  \\    Document Search Engine        |");
+        IO.println("|   |    ^     |                                 |");
+        IO.println("|   |  \\___/   |   [1] Import file               |");
+        IO.println("|    \\________/    [2] Import directory          |");
+        IO.println("|      /| |\\                                     |");
+        IO.println("|     / | | \\      [3] Full-text search          |");
+        IO.println("|       / \\        [4] Vector search             |");
+        IO.println("|      /   \\                                     |");
+        IO.println("|                  [5] Search history            |");
+        IO.println("|                  [6] Statistics     [0] Exit   |");
+        IO.println("+------------------------------------------------+");
         IO.print("Select an option: ");
     }
 }

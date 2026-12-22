@@ -185,10 +185,11 @@ class VectorSearchServiceIT {
                 "Stickman's adventures"
         );
 
-        assertEquals(5, results.size());
+        assertTrue(results.size() <= 5);
     }
 
-    // Verify that all returned similarity scores are finite and valid
+    // Verify that returned similarity scores are finite
+    // and meet the minimum similarity threshold
     @Test
     void returnsValidSimilarityScores() {
         List<SearchResult> results = vectorSearchService.vectorSearch(
@@ -199,8 +200,35 @@ class VectorSearchServiceIT {
 
         for (SearchResult result : results) {
             assertTrue(Double.isFinite(result.score()));
-            assertTrue(result.score() >= -1.000001);
+            assertTrue(result.score() >= 0.28);
             assertTrue(result.score() <= 1.000001);
+        }
+    }
+
+    // Verify that real search results respect the similarity threshold
+// across queries with varying semantic relevance
+    @Test
+    void respectsSimilarityThresholdAcrossQueries() {
+        List<String> queries = List.of(
+                "Escaping from jail",
+                "How to repair a dishwasher",
+                "Best exercises for building leg muscles",
+                "How to change a flat tyre",
+                "Hur stickar man en halsduk?"
+        );
+
+        for (String query : queries) {
+            List<SearchResult> results =
+                    vectorSearchService.vectorSearch(query);
+
+            assertTrue(results.size() <= 5);
+
+            for (SearchResult result : results) {
+                assertTrue(
+                        result.score() >= 0.28,
+                        "Result below similarity threshold for query: " + query
+                );
+            }
         }
     }
 }

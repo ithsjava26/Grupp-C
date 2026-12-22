@@ -10,7 +10,7 @@ import org.stickman.document.DocumentChunkTransactionService;
 import org.stickman.document.FileImportService;
 import org.stickman.tracking.StatisticsService;
 import org.stickman.tracking.SearchHistoryService;
-import org.stickman.mock.MockFullTextSearchService;
+import org.stickman.search.FullTextSearchService;
 import org.stickman.search.SearchCoordinator;
 import org.stickman.search.VectorSearchService;
 import org.stickman.chunking.ChunkRepository;
@@ -91,9 +91,8 @@ public class Main {
                             chunkRepository
                     );
 
-            // Temporary full-text service until the actual implementation is integrated.
-            MockFullTextSearchService fullTextSearchService =
-                    new MockFullTextSearchService();
+            FullTextSearchService fullTextSearchService =
+                    new FullTextSearchService(mongo.getDatabase());
 
             ImportCoordinator importCoordinator =
                     new ImportCoordinator(
