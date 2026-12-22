@@ -252,15 +252,26 @@ public class Menu {
 
     /**
      * Executes a search through the coordinator and displays
-     * the results and cache status.
-     * Handles search failures without terminating the CLI.
+     * the execution time, cache status and search results.
      *
      * @param searchType the type of search
      * @param query the search query
      */
     private void executeSearch(String searchType, String query) {
         try {
+            IO.println("\n[STICKMAN] Searching documents...");
+
+            long startTime = System.nanoTime();
+
             SearchResponse response = searchCoordinator.search(searchType, query);
+
+            double elapsedTime =
+                    (System.nanoTime() - startTime) / 1_000_000.0;
+
+            IO.println(String.format(
+                    "[STICKMAN] Search completed in %.2f ms.",
+                    elapsedTime
+            ));
 
             IO.println(response.cacheHit()
                     ? "Cache hit."
@@ -277,14 +288,27 @@ public class Menu {
 
     /**
      * Executes an import through the coordinator and displays
-     * the result without terminating the CLI on import failure.
+     * the execution time and import result.
+     * Handles import failures without terminating the CLI.
      *
      * @param path the file or directory path
      */
     private void executeImport(String path) {
         try {
+            IO.println("\n[STICKMAN] Importing documents...");
+
+            long startTime = System.nanoTime();
+
             ImportResult result =
                     importCoordinator.importPath(Path.of(path));
+
+            double elapsedTime =
+                    (System.nanoTime() - startTime) / 1_000_000.0;
+
+            IO.println(String.format(
+                    "[STICKMAN] Import completed in %.2f ms.",
+                    elapsedTime
+            ));
 
             showImportResult(result);
 
