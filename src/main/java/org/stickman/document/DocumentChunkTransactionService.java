@@ -69,6 +69,13 @@ public class DocumentChunkTransactionService {
                         document.getContent()
                 );
 
+        // Prevent saving a document without generated chunks.
+        if (chunks == null || chunks.isEmpty()) {
+            throw new IllegalStateException(
+                    "No chunks were generated for document: " + documentId
+            );
+        }
+
         // Associate the stored chunks with the document content hash.
         document.setChunksContentHash(document.getHash());
 
@@ -147,6 +154,13 @@ public class DocumentChunkTransactionService {
                         document.getFileName(),
                         document.getContent()
                 );
+
+        // Prevent saving a document without generated chunks.
+        if (chunks == null || chunks.isEmpty()) {
+            throw new IllegalStateException(
+                    "No chunks were generated for document: " + documentId
+            );
+        }
 
         // Associate replacement chunks with the updated content hash.
         document.setChunksContentHash(document.getHash());
