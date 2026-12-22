@@ -100,8 +100,9 @@ public class DocumentChunkTransactionServiceIT {
                 );
 
                 assertTrue(
-                        savedChunks.stream().noneMatch(
-                                chunk -> chunk.embedding().isEmpty()
+                        savedChunks.stream().allMatch(
+                                chunk -> chunk.embedding() != null
+                                        && chunk.embedding().length > 0
                         )
                 );
 

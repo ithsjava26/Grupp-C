@@ -27,7 +27,7 @@ public class ChunkEmbeddingService {
     public List<Chunk> generateChunkEmbeddings(
             String documentId, String fileName, String content) {
 
-        // validate input
+        // Validate input
         if (documentId == null || documentId.isBlank()) {
             throw new IllegalArgumentException("Document ID cannot be null or blank.");
         }
@@ -44,11 +44,11 @@ public class ChunkEmbeddingService {
         // Storage for completed chunks
         List<Chunk> chunks = new ArrayList<>();
 
-        for (int i = 0; i < textChunks.size(); i++) {  // Process each chunk
-            String chunkText = textChunks.get(i);    // Retrieve current chunk
+        for (int i = 0; i < textChunks.size(); i++) {
+            String chunkText = textChunks.get(i);
 
             // Generate embedding for current chunk
-            List<Double> embedding = embeddingService.generateEmbedding(chunkText);
+            float[] embedding = embeddingService.generateEmbedding(chunkText);
 
             // Construct chunk with metadata and embedding
             Chunk chunk = new Chunk(
@@ -59,10 +59,10 @@ public class ChunkEmbeddingService {
                     embedding,
                     embeddingService.getModel()
             );
-            chunks.add(chunk);          // add completed chunk to the list
 
+            chunks.add(chunk);
         }
-        return chunks;              // returns all completed chunks
 
+        return chunks;
     }
 }

@@ -193,15 +193,33 @@ class EmbeddingServiceTest {
                 IllegalStateException.class,
                 () -> testService.generateEmbedding("Test text"));
 
-        assertEquals("Embedding contains invalid numeric values.",
+        // Null primitive values are rejected during deserialization
+        assertEquals("Failed to process JSON.",
                 exception.getMessage());
     }
 
     @Test
     void shouldRejectNonFiniteVectorValue() throws IOException {
 
-        // The final number exceeds the range of a Java Double
+        // The final number exceeds the range of a Java double
         String vector = "0.1,".repeat(767) + "1e309";
+
+        EmbeddingService testService = createTestService(
+                200, "{\"embeddings\":[[" + vector + "]]}");
+
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> testService.generateEmbedding("Test text"));
+
+        assertEquals("Embedding contains invalid numeric values.",
+                exception.getMessage());
+    }
+
+    @Test
+    void shouldRejectFloatOverflow() throws IOException {
+
+        // The final number fits within double but exceeds float range
+        String vector = "0.1,".repeat(767) + "1e40";
 
         EmbeddingService testService = createTestService(
                 200, "{\"embeddings\":[[" + vector + "]]}");
@@ -225,12 +243,12 @@ class EmbeddingServiceTest {
         EmbeddingService testService = createTestService(
                 200, "{\"embeddings\":[[" + vector + "]]}");
 
-        var embedding = testService.generateEmbedding("Test text");
+        float[] embedding = testService.generateEmbedding("Test text");
 
         assertNotNull(embedding);
-        assertEquals(768, embedding.size());
-        assertEquals(0.1, embedding.getFirst());
-        assertEquals(0.2, embedding.getLast());
+        assertEquals(768, embedding.length);
+        assertEquals(0.1f, embedding[0]);
+        assertEquals(0.2f, embedding[embedding.length - 1]);
     }
 
     // CLEANUP

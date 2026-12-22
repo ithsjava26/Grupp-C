@@ -37,7 +37,7 @@ class ChunkRepositoryTest {
                             "guide.txt",
                             0,
                             "First chunk",
-                            List.of(0.1, 0.2, 0.3),
+                            new float[]{0.1f, 0.2f, 0.3f},
                             "embeddinggemma"
                     ),
                     new Chunk(
@@ -45,7 +45,7 @@ class ChunkRepositoryTest {
                             "guide.txt",
                             1,
                             "Second chunk",
-                            List.of(0.4, 0.5, 0.6),
+                            new float[]{0.4f, 0.5f, 0.6f},
                             "embeddinggemma"
                     )
             );
@@ -86,7 +86,7 @@ class ChunkRepositoryTest {
                             "test.txt",
                             0,
                             "Chunk A",
-                            List.of(0.1, 0.2),
+                            new float[]{0.1f, 0.2f},
                             "embeddinggemma"
                     ),
                     new Chunk(
@@ -94,7 +94,7 @@ class ChunkRepositoryTest {
                             "test.txt",
                             1,
                             "Chunk B",
-                            List.of(0.3, 0.4),
+                            new float[]{0.3f, 0.4f},
                             "embeddinggemma"
                     )
             );
@@ -148,7 +148,7 @@ class ChunkRepositoryTest {
                             "notes.md",
                             0,
                             "First section",
-                            List.of(0.1, 0.2),
+                            new float[]{0.1f, 0.2f},
                             "embeddinggemma"
                     ),
                     new Chunk(
@@ -156,7 +156,7 @@ class ChunkRepositoryTest {
                             "notes.md",
                             1,
                             "Second section",
-                            List.of(0.3, 0.4),
+                            new float[]{0.3f, 0.4f},
                             "embeddinggemma"
                     )
             );
@@ -291,7 +291,7 @@ class ChunkRepositoryTest {
                             "guide.txt",
                             0,
                             "Old content A",
-                            List.of(0.1, 0.2),
+                            new float[]{0.1f, 0.2f},
                             "embeddinggemma"
                     ),
                     new Chunk(
@@ -299,7 +299,7 @@ class ChunkRepositoryTest {
                             "guide.txt",
                             1,
                             "Old content B",
-                            List.of(0.3, 0.4),
+                            new float[]{0.3f, 0.4f},
                             "embeddinggemma"
                     )
             );
@@ -310,7 +310,7 @@ class ChunkRepositoryTest {
                             "guide.txt",
                             0,
                             "Updated content",
-                            List.of(0.5, 0.6),
+                            new float[]{0.5f, 0.6f},
                             "embeddinggemma"
                     )
             );
@@ -333,8 +333,8 @@ class ChunkRepositoryTest {
                         found.getFirst().text()
                 );
 
-                assertEquals(
-                        List.of(0.5, 0.6),
+                assertArrayEquals(
+                        new float[]{0.5f, 0.6f},
                         found.getFirst().embedding()
                 );
 
@@ -367,7 +367,7 @@ class ChunkRepositoryTest {
                                 "first.txt",
                                 0,
                                 "First document",
-                                List.of(0.1, 0.2),
+                                new float[]{0.1f, 0.2f},
                                 "embeddinggemma"
                         ),
                         new Chunk(
@@ -375,7 +375,7 @@ class ChunkRepositoryTest {
                                 "second.txt",
                                 0,
                                 "Second document",
-                                List.of(0.3, 0.4),
+                                new float[]{0.3f, 0.4f},
                                 "embeddinggemma"
                         )
                 ));
@@ -388,7 +388,7 @@ class ChunkRepositoryTest {
                                         "first.txt",
                                         0,
                                         "Updated first document",
-                                        List.of(0.5, 0.6),
+                                        new float[]{0.5f, 0.6f},
                                         "embeddinggemma"
                                 )
                         )
@@ -435,7 +435,7 @@ class ChunkRepositoryTest {
                                 "guide.txt",
                                 0,
                                 "Existing chunk",
-                                List.of(0.1, 0.2),
+                                new float[]{0.1f, 0.2f},
                                 "embeddinggemma"
                         )
                 ));
@@ -478,7 +478,7 @@ class ChunkRepositoryTest {
                                 "test.txt",
                                 0,
                                 "Original chunk",
-                                List.of(0.1, 0.2),
+                                new float[]{0.1f, 0.2f},
                                 "embeddinggemma"
                         )
                 ));
@@ -489,7 +489,7 @@ class ChunkRepositoryTest {
                                 "test.txt",
                                 0,
                                 "Invalid replacement",
-                                List.of(0.3, 0.4),
+                                new float[]{0.3f, 0.4f},
                                 "embeddinggemma"
                         )
                 );
@@ -577,7 +577,7 @@ class ChunkRepositoryTest {
                                 "valid.txt",
                                 0,
                                 "Valid chunk",
-                                List.of(0.1, 0.2),
+                                new float[]{0.1f, 0.2f},
                                 "embeddinggemma"
                         )
                 ));
@@ -710,7 +710,7 @@ class ChunkRepositoryTest {
                                 "test.txt",
                                 0,
                                 "Valid chunk A",
-                                List.of(0.1, 0.2),
+                                new float[]{0.1f, 0.2f},
                                 "embeddinggemma"
                         )
                 ));
@@ -727,7 +727,7 @@ class ChunkRepositoryTest {
                                 "test.txt",
                                 1,
                                 "Valid chunk B",
-                                List.of(0.3, 0.4),
+                                new float[]{0.3f, 0.4f},
                                 "embeddinggemma"
                         )
                 ));
@@ -756,4 +756,84 @@ class ChunkRepositoryTest {
         }
     }
 
+
+    @Test
+    void shouldPreserveFloatEmbeddingOnRoundTrip() {
+        String documentId = UUID.randomUUID().toString();
+        float[] embedding = {0.1f, -0.2f, 0.0f, Float.MIN_VALUE, Float.MAX_VALUE};
+
+        try (MongoConnection connection = new MongoConnection()) {
+            ChunkRepository repository = new ChunkRepository(connection.getDatabase());
+            MongoCollection<Document> collection = connection.getDatabase().getCollection("chunks");
+
+            try {
+                repository.saveAll(List.of(new Chunk(documentId, "test.txt", 0,
+                        "Valid chunk", embedding, "embeddinggemma")));
+
+                List<Chunk> found = repository.findByDocumentId(documentId);
+                assertEquals(1, found.size());
+                assertArrayEquals(embedding, found.getFirst().embedding());
+
+                Document stored = collection.find(Filters.eq("documentId", documentId)).first();
+                assertNotNull(stored);
+                List<Double> values = stored.getList("embedding", Double.class);
+                assertEquals(embedding.length, values.size());
+                for (int i = 0; i < embedding.length; i++) {
+                    assertEquals((double) embedding[i], values.get(i).doubleValue());
+                }
+            } finally {
+                collection.deleteMany(Filters.eq("documentId", documentId));
+            }
+        }
+    }
+
+    @Test
+    void shouldReadExistingBsonDoubleEmbedding() {
+        String documentId = UUID.randomUUID().toString();
+        try (MongoConnection connection = new MongoConnection()) {
+            ChunkRepository repository = new ChunkRepository(connection.getDatabase());
+            MongoCollection<Document> collection = connection.getDatabase().getCollection("chunks");
+            try {
+                collection.insertOne(embeddingDocument(documentId, List.of(0.1, -0.2, 0.3)));
+                List<Chunk> found = repository.findByDocumentId(documentId);
+                assertEquals(1, found.size());
+                assertArrayEquals(new float[]{0.1f, -0.2f, 0.3f}, found.getFirst().embedding());
+            } finally {
+                collection.deleteMany(Filters.eq("documentId", documentId));
+            }
+        }
+    }
+
+    @Test
+    void shouldSkipEmbeddingWithFloatOverflow() {
+        assertStoredEmbeddingIsSkipped(List.of(0.1, 1e40));
+    }
+
+    @Test
+    void shouldSkipEmbeddingWithNullNumericValue() {
+        assertStoredEmbeddingIsSkipped(java.util.Arrays.asList(0.1, null));
+    }
+
+    private void assertStoredEmbeddingIsSkipped(List<Double> embedding) {
+        String documentId = UUID.randomUUID().toString();
+        try (MongoConnection connection = new MongoConnection()) {
+            ChunkRepository repository = new ChunkRepository(connection.getDatabase());
+            MongoCollection<Document> collection = connection.getDatabase().getCollection("chunks");
+            try {
+                collection.insertOne(embeddingDocument(documentId, embedding));
+                assertTrue(repository.findByDocumentId(documentId).isEmpty());
+            } finally {
+                collection.deleteMany(Filters.eq("documentId", documentId));
+            }
+        }
+    }
+
+    private Document embeddingDocument(String documentId, List<Double> embedding) {
+        return new Document("documentId", documentId)
+                .append("fileName", "test.txt")
+                .append("chunkIndex", 0)
+                .append("text", "Test chunk")
+                .append("embedding", embedding)
+                .append("embeddingModel", "embeddinggemma");
+    }
 }

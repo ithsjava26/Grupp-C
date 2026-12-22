@@ -153,7 +153,7 @@ public class ChunkRepository {
             List<Chunk> chunks = new ArrayList<>();
 
             for (Document document : collection.find(Filters
-                    .eq("documentId", documentId))
+                            .eq("documentId", documentId))
                     .sort(new Document("chunkIndex", 1))) {
 
                 Chunk chunk = mapChunk(document);
@@ -190,8 +190,27 @@ public class ChunkRepository {
                 .append("fileName", chunk.fileName())
                 .append("chunkIndex", chunk.chunkIndex())
                 .append("text", chunk.text())
-                .append("embedding", chunk.embedding())
+                .append("embedding", toBsonEmbedding(chunk.embedding()))
                 .append("embeddingModel", chunk.embeddingModel());
+    }
+
+    /**
+     * Converts a primitive embedding array into BSON-compatible values.
+     * Preserves the existing BSON array-of-doubles storage format.
+     */
+    private List<Double> toBsonEmbedding(float[] embedding) {
+
+        if (embedding == null) {
+            return null;
+        }
+
+        List<Double> values = new ArrayList<>(embedding.length);
+
+        for (float value : embedding) {
+            values.add((double) value);
+        }
+
+        return values;
     }
 
     /**
@@ -223,17 +242,25 @@ public class ChunkRepository {
             return null;
         }
 
-        // Validate all embedding values.
-        for (Object value : values) {
-            if (!(value instanceof Double number)
+        // Convert BSON values into a primitive embedding array.
+        float[] vector = new float[values.size()];
+
+        for (int i = 0; i < values.size(); i++) {
+
+            if (!(values.get(i) instanceof Double number)
                     || !Double.isFinite(number)) {
                 return null;
             }
-        }
 
-        List<Double> vector = values.stream()
-                .map(value -> (Double) value)
-                .toList();
+            float value = number.floatValue();
+
+            // Reject values that overflow when converted to float.
+            if (!Float.isFinite(value)) {
+                return null;
+            }
+
+            vector[i] = value;
+        }
 
         return new Chunk(
                 id,
@@ -380,5 +407,4 @@ public class ChunkRepository {
             );
         }
     }
-
 }

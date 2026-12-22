@@ -213,7 +213,7 @@ class DocumentChunkTransactionServiceTest {
                         "replacement-test.txt",
                         0,
                         originalContent,
-                        List.of(0.1, 0.2, 0.3),
+                        new float[]{0.1f, 0.2f, 0.3f},
                         "embeddinggemma"
                 );
 
@@ -281,9 +281,18 @@ class DocumentChunkTransactionServiceTest {
                         chunkRepository.findByDocumentId(documentId);
 
                 assertEquals(1, restoredChunks.size());
-                assertEquals(
-                        originalChunk,
-                        restoredChunks.getFirst()
+
+                Chunk restoredChunk = restoredChunks.getFirst();
+
+                assertEquals(originalChunk.documentId(), restoredChunk.documentId());
+                assertEquals(originalChunk.fileName(), restoredChunk.fileName());
+                assertEquals(originalChunk.chunkIndex(), restoredChunk.chunkIndex());
+                assertEquals(originalChunk.text(), restoredChunk.text());
+                assertEquals(originalChunk.embeddingModel(), restoredChunk.embeddingModel());
+
+                assertArrayEquals(
+                        originalChunk.embedding(),
+                        restoredChunk.embedding()
                 );
 
             } finally {
@@ -291,5 +300,4 @@ class DocumentChunkTransactionServiceTest {
             }
         }
     }
-
 }
