@@ -128,6 +128,31 @@ in these measurements.
 The results are preliminary observations rather than
 a controlled scalability benchmark.
 
+## MongoDB Full-Text Search Verification
+
+Full-text search was verified locally using MongoDB integration tests.
+
+| Verification | Result |
+|---|---|
+| Single-term search | Passed |
+| No matching documents | Passed |
+| Multiple matches and relevance ordering | Passed |
+| Invalid query handling | Passed |
+| Swedish character matching | Passed |
+| Short text excerpts | Passed |
+| Multi-word query excerpts | Passed |
+
+All seven integration tests passed.
+
+The tests confirm functional correctness for the evaluated scenarios. They do not establish search latency, throughput or retrieval quality on larger datasets.
+
+Current limitations:
+
+- MongoDB text relevance scores differ from vector similarity scores.
+- Swedish stemming has not been evaluated.
+- Excerpts use basic string matching rather than MongoDB-generated highlighting.
+- Performance under larger document collections has not been measured.
+
 ## Demo Dataset Evaluation
 
 The demo dataset was evaluated using the actual chunking,
